@@ -1,0 +1,2525 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Strateji Oyunları v5 - Küre, Surakarta, Mangala &amp; Kızma Birader</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Firebase SDK (Compat) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            min-height: 100vh;
+            background: radial-gradient(circle at 20% 20%, #e0f2fe 0%, #f0f9ff 38%, #dbeafe 100%);
+            background-attachment: fixed;
+            color: #1e293b;
+        }
+
+        /* Küre 7x7 Tabla */
+        .kure-board {
+            background: linear-gradient(145deg, #0284c7 0%, #0369a1 55%, #075985 100%);
+            border: 4px solid rgba(255, 255, 255, 0.78);
+            box-shadow: 0 24px 48px -12px rgba(2, 132, 199, 0.45), inset 0 2px 10px rgba(255, 255, 255, 0.3);
+        }
+        .kure-cell {
+            background: radial-gradient(circle at 50% 40%, #0c4a6e 0%, #082f49 100%);
+            box-shadow: inset 0 4px 8px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.2);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .kure-cell.valid-move {
+            box-shadow: inset 0 0 0 3px #facc15, inset 0 4px 8px rgba(0, 0, 0, 0.4);
+            cursor: pointer;
+        }
+        .kure-cell.locking-option {
+            box-shadow: inset 0 0 0 3px #fb7185, inset 0 4px 8px rgba(0, 0, 0, 0.4);
+            cursor: pointer;
+        }
+        .kure-cell.selected-cell {
+            box-shadow: inset 0 0 0 4px #38bdf8;
+        }
+
+        /* 3D Taşlar */
+        .sphere {
+            width: 82%;
+            height: 82%;
+            border-radius: 9999px;
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+            animation: piecePopIn 0.2s ease-out;
+        }
+        .sphere:hover { transform: scale(1.04); }
+        .mini-sphere { width: 100%; height: 100%; border-radius: 9999px; }
+        .sphere-purple {
+            background: radial-gradient(circle at 32% 28%, #e9d5ff 0%, #9333ea 45%, #581c87 100%);
+            box-shadow: 0 6px 12px rgba(88, 28, 135, 0.45), inset 0 -3px 6px rgba(0, 0, 0, 0.35), inset 0 2px 4px rgba(255, 255, 255, 0.5);
+        }
+        .sphere-orange {
+            background: radial-gradient(circle at 32% 28%, #ffedd5 0%, #f97316 45%, #9a3412 100%);
+            box-shadow: 0 6px 12px rgba(154, 52, 18, 0.45), inset 0 -3px 6px rgba(0, 0, 0, 0.32), inset 0 2px 4px rgba(255, 255, 255, 0.55);
+        }
+        .sphere-green {
+            background: radial-gradient(circle at 32% 28%, #dcfce7 0%, #16a34a 45%, #14532d 100%);
+            box-shadow: 0 6px 12px rgba(20, 83, 45, 0.45), inset 0 -3px 6px rgba(0, 0, 0, 0.32), inset 0 2px 4px rgba(255, 255, 255, 0.55);
+        }
+        .sphere-blue {
+            background: radial-gradient(circle at 32% 28%, #dbeafe 0%, #2563eb 45%, #1e3a8a 100%);
+            box-shadow: 0 6px 12px rgba(30, 58, 138, 0.45), inset 0 -3px 6px rgba(0, 0, 0, 0.32), inset 0 2px 4px rgba(255, 255, 255, 0.55);
+        }
+        @keyframes piecePopIn {
+            0% { transform: scale(0.6); opacity: 0.45; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .tray-slot {
+            background: #e2e8f0;
+            box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.16);
+        }
+
+        /* Surakarta & Köşe/Çeyrek Halka Yay Animasyonu */
+        .surakarta-board-wrap {
+            background: linear-gradient(145deg, #f8fafc 0%, #e0f2fe 100%);
+            border: 4px solid rgba(255, 255, 255, 0.92);
+            box-shadow: 0 24px 48px -12px rgba(30, 58, 138, 0.28);
+        }
+        .sura-arc-travel {
+            fill: none;
+            stroke: #ef4444;
+            stroke-width: 6.5;
+            stroke-linecap: round;
+            stroke-dasharray: 150 560;
+            stroke-dashoffset: 710;
+            animation: suraArcTravel 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        @keyframes suraArcTravel {
+            0% { stroke-dashoffset: 710; opacity: 0.98; }
+            75% { stroke-dashoffset: 120; opacity: 1; }
+            100% { stroke-dashoffset: -75; opacity: 0.45; }
+        }
+        .loop-trace {
+            stroke-dasharray: 16 8;
+            animation: dashMove 0.65s linear infinite;
+        }
+        @keyframes dashMove { to { stroke-dashoffset: -24; } }
+
+        /* Kızma Birader */
+        .ludo-board-wrap {
+            background: #ffffff;
+            border: 4px solid rgba(255, 255, 255, 0.95);
+            box-shadow: 0 24px 48px -12px rgba(2, 132, 199, 0.3), inset 0 2px 6px rgba(15, 23, 42, 0.06);
+        }
+        .dice-box.rolling { animation: diceShake 0.35s ease-in-out infinite; }
+        @keyframes diceShake {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            25% { transform: rotate(-12deg) scale(1.08); }
+            75% { transform: rotate(12deg) scale(1.08); }
+        }
+
+        /* Tam Ekran Fallback Stili */
+        .pseudo-fullscreen {
+            position: fixed !important;
+            inset: 0 !important;
+            z-index: 70 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            max-width: none !important;
+            border-radius: 0 !important;
+            overflow-y: auto !important;
+            background: radial-gradient(circle at 20% 20%, #e0f2fe 0%, #f0f9ff 38%, #dbeafe 100%) !important;
+            padding: 1rem !important;
+        }
+
+        /* Konuşma Balonu */
+        .chat-bubble-pop {
+            animation: bubbleIn 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        @keyframes bubbleIn {
+            0% { transform: scale(0.6) translateY(8px); opacity: 0; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+
+        /* Menü Kartları */
+        .game-card {
+            backdrop-filter: blur(8px);
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.2s ease;
+        }
+        .game-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 18px 32px -12px rgba(15, 23, 42, 0.16);
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center p-3 sm:p-5 text-slate-800">
+
+    <!-- ================= 1. ANA MENÜ: OYUN SEÇİMİ ================= -->
+    <main id="screen-games" class="w-full max-w-2xl flex flex-col items-center text-center gap-6 py-4">
+        <div>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/80 border border-sky-200 text-sky-700 text-xs font-extrabold shadow-sm mb-3">
+                <span>Strateji Oyunları v5 • Online • Çok Kişilik • Yapay Zeka</span>
+            </div>
+            <h1 class="text-4xl sm:text-5xl font-black tracking-tight text-slate-900">Strateji Oyunları v5</h1>
+            <p class="text-slate-600 font-medium mt-1.5 text-sm sm:text-base">Oynamak istediğin oyunu seç, hemen başla!</p>
+        </div>
+
+        <div class="w-full grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <!-- Küre -->
+            <button id="btn-select-kure" type="button" class="game-card group p-5 rounded-2xl bg-white/95 hover:bg-sky-50 border-2 border-slate-200 hover:border-sky-500 shadow-sm flex flex-col items-center gap-3 active:scale-[0.98]">
+                <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-sky-400 via-sky-500 to-blue-700 shadow-lg flex items-center justify-center border-2 border-white/80 group-hover:scale-105 transition">
+                    <div class="w-6 h-6 rounded-full sphere-purple -mr-1.5 -mt-1.5"></div>
+                    <div class="w-6 h-6 rounded-full sphere-orange -ml-1.5 mt-2.5"></div>
+                </div>
+                <div>
+                    <div class="text-xl font-black text-slate-800">KÜRE</div>
+                    <div class="text-[11px] font-semibold text-slate-500 mt-0.5">7x7 Taş Alma Stratejisi</div>
+                </div>
+            </button>
+
+            <!-- Surakarta -->
+            <button id="btn-select-surakarta" type="button" class="game-card group p-5 rounded-2xl bg-white/95 hover:bg-purple-50 border-2 border-slate-200 hover:border-purple-500 shadow-sm flex flex-col items-center gap-3 active:scale-[0.98]">
+                <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-500 via-indigo-500 to-orange-500 shadow-lg flex items-center justify-center border-2 border-white/80 group-hover:scale-105 transition">
+                    <svg class="w-10 h-10 text-white" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5">
+                        <circle cx="18" cy="18" r="10"/><circle cx="46" cy="18" r="10"/>
+                        <circle cx="18" cy="46" r="10"/><circle cx="46" cy="46" r="10"/>
+                        <line x1="18" y1="28" x2="18" y2="36"/><line x1="46" y1="28" x2="46" y2="36"/>
+                        <line x1="28" y1="18" x2="36" y2="18"/><line x1="28" y1="46" x2="36" y2="46"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="text-xl font-black text-slate-800">SURAKARTA</div>
+                    <div class="text-[11px] font-semibold text-slate-500 mt-0.5">Çeyrek Halka Rotaları &amp; Yakalama</div>
+                </div>
+            </button>
+
+            <!-- Mangala -->
+            <button id="btn-select-mangala" type="button" class="game-card group p-5 rounded-2xl bg-white/95 hover:bg-emerald-50 border-2 border-slate-200 hover:border-emerald-500 shadow-sm flex flex-col items-center gap-3 active:scale-[0.98]">
+                <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-700 shadow-lg flex items-center justify-center border-2 border-white/80 group-hover:scale-105 transition">
+                    <div class="grid grid-cols-3 gap-1">
+                        <span class="w-2.5 h-2.5 rounded-full sphere-purple"></span>
+                        <span class="w-2.5 h-2.5 rounded-full sphere-orange"></span>
+                        <span class="w-2.5 h-2.5 rounded-full sphere-purple"></span>
+                        <span class="w-2.5 h-2.5 rounded-full sphere-orange"></span>
+                        <span class="w-2.5 h-2.5 rounded-full sphere-purple"></span>
+                        <span class="w-2.5 h-2.5 rounded-full sphere-orange"></span>
+                    </div>
+                </div>
+                <div>
+                    <div class="text-xl font-black text-slate-800">MANGALA</div>
+                    <div class="text-[11px] font-semibold text-slate-500 mt-0.5">12 Kuyu &amp; Hazine Stratejisi</div>
+                </div>
+            </button>
+
+            <!-- Kızma Birader -->
+            <button id="btn-select-ludo" type="button" class="game-card group p-5 rounded-2xl bg-white/95 hover:bg-amber-50 border-2 border-slate-200 hover:border-amber-500 shadow-sm flex flex-col items-center gap-3 active:scale-[0.98]">
+                <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500 shadow-lg flex items-center justify-center border-2 border-white/80 group-hover:scale-105 transition text-white text-3xl">
+                    🎲
+                </div>
+                <div>
+                    <div class="text-xl font-black text-slate-800">KIZMA BİRADER</div>
+                    <div class="text-[11px] font-semibold text-slate-500 mt-0.5">4 Kişilik Zarlı Yarış Oyunu</div>
+                </div>
+            </button>
+        </div>
+
+        <button id="btn-open-all-rooms" type="button" class="px-5 py-2.5 rounded-xl bg-white/90 hover:bg-white border border-slate-200 shadow-sm text-sm font-bold text-slate-700 transition flex items-center gap-2">
+            <span>🌐</span><span>Açık Odaları Gör / Kod ile Katıl</span>
+        </button>
+    </main>
+
+    <!-- ================= 2. MOD SEÇİMİ ================= -->
+    <section id="screen-mode" class="hidden w-full max-w-md bg-white/90 backdrop-blur rounded-3xl shadow-xl border border-white p-6 text-center">
+        <div id="mode-game-badge" class="inline-block px-3 py-1 rounded-full text-xs font-extrabold mb-2 bg-sky-100 text-sky-700">KÜRE</div>
+        <h2 class="text-2xl font-black text-slate-800">Mod Seç</h2>
+        <p class="text-xs text-slate-500 font-medium mt-1 mb-5">Nasıl oynamak istiyorsun?</p>
+
+        <div class="flex flex-col gap-3">
+            <button id="btn-mode-2p" type="button" class="w-full py-3.5 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold shadow-md transition active:scale-95">👥 Çok Kişilik (Aynı Cihaz)</button>
+            <button id="btn-mode-ai" type="button" class="w-full py-3.5 rounded-2xl bg-purple-600 hover:bg-purple-700 text-white font-extrabold shadow-md transition active:scale-95">🤖 Bilgisayara Karşı</button>
+            <button id="btn-mode-online" type="button" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-md transition active:scale-95">🌐 Online Oda Kur / Ara</button>
+            <button id="btn-mode-back" type="button" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition mt-1">← Oyunlara Dön</button>
+        </div>
+    </section>
+
+    <!-- ================= 3. ONLINE ODALAR & İZLEYİCİ ================= -->
+    <section id="screen-rooms" class="hidden w-full max-w-lg bg-white/95 backdrop-blur rounded-3xl shadow-xl border border-white p-5 sm:p-6">
+        <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+                <div id="rooms-game-badge" class="inline-block px-3 py-1 rounded-full text-xs font-extrabold bg-sky-100 text-sky-700">KÜRE</div>
+                <h2 class="text-xl font-black text-slate-800 mt-1">Online Odalar</h2>
+            </div>
+            <div id="conn-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span id="conn-text">Bağlanıyor...</span>
+            </div>
+        </div>
+
+        <!-- Oda Kur & Kod ile Katıl -->
+        <div class="flex flex-col sm:flex-row gap-2 mb-4">
+            <button id="btn-room-create" type="button" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-sm shadow transition active:scale-95 whitespace-nowrap">
+                + Oda Ekle
+            </button>
+            <div class="flex-1 flex gap-2">
+                <input id="input-room-code" type="text" placeholder="Oda kodu veya link..." class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-sky-400">
+                <button id="btn-room-join-code" type="button" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm transition">Gir</button>
+            </div>
+        </div>
+
+        <!-- Bekleyen Oda Kutusu (Oda Kurulunca Açılır) -->
+        <div id="waiting-room-box" class="hidden mb-4 p-4 rounded-2xl bg-sky-50 border border-sky-200 text-center">
+            <div class="text-xs font-bold text-sky-700 uppercase tracking-wider">Oda Kodu</div>
+            <div id="waiting-room-code" class="text-2xl font-black tracking-widest text-slate-900 mt-0.5">------</div>
+            <img id="waiting-room-qr" alt="Oda QR Kodu" class="w-32 h-32 mx-auto my-2.5 rounded-xl bg-white p-1.5 border border-sky-200 shadow-sm">
+            <div class="flex flex-wrap justify-center gap-2">
+                <button id="btn-copy-link" type="button" class="px-3 py-1.5 rounded-lg bg-white border border-sky-200 text-xs font-bold text-sky-700 hover:bg-sky-100">Linki Kopyala</button>
+                <button id="btn-cancel-wait" type="button" class="px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-xs font-bold text-rose-600 hover:bg-rose-100">Odayı Kapat</button>
+            </div>
+            <div class="text-[11px] text-slate-500 font-semibold mt-2">Oyuncular bekleniyor...</div>
+        </div>
+
+        <!-- Açık Odalar Listesi -->
+        <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-extrabold text-slate-500 uppercase tracking-wider">Açık Odalar</span>
+            <button id="btn-refresh-rooms" type="button" class="text-xs font-bold text-sky-600 hover:underline">Yenile</button>
+        </div>
+        <div id="rooms-list" class="max-h-56 overflow-y-auto space-y-2 pr-1">
+            <div class="text-center text-xs text-slate-400 py-4">Odalar yükleniyor...</div>
+        </div>
+
+        <button id="btn-rooms-back" type="button" class="w-full mt-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">← Geri Dön</button>
+    </section>
+
+    <!-- ================= 4. OYUN EKRANI ================= -->
+    <div id="screen-game" class="hidden w-full max-w-5xl flex flex-col items-center gap-3">
+        <!-- Üst Bar (Header) -->
+        <header class="w-full bg-white/95 backdrop-blur rounded-2xl shadow-md border border-white px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-blue-700 flex items-center justify-center shadow">
+                    <div class="w-3.5 h-3.5 rounded-full sphere-purple -mr-1 -mt-1"></div>
+                    <div class="w-3.5 h-3.5 rounded-full sphere-orange -ml-1 mt-1.5"></div>
+                </div>
+                <div>
+                    <div id="hud-game-title" class="text-base font-black leading-none text-slate-900">KÜRE</div>
+                    <div id="hud-subtitle" class="text-[11px] font-semibold text-slate-500 mt-0.5">Çok Kişilik Oyun</div>
+                </div>
+            </div>
+
+            <div id="hud-online-info" class="hidden items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span id="hud-online-text">Bağlı</span>
+                <button id="btn-delete-room" type="button" class="ml-1 px-2 py-0.5 rounded-md bg-rose-100 hover:bg-rose-200 text-rose-700 text-[11px] font-extrabold transition">Odayı Sil</button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+                <button id="btn-header-fullscreen" type="button" title="Tam Ekran" class="fullscreen-btn px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition flex items-center gap-1">
+                    <span>⛶</span>
+                    <span class="fs-label">Tam Ekran</span>
+                </button>
+                <button id="btn-chat-toggle" type="button" title="Sohbet &amp; Emoji" class="w-9 h-9 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 flex items-center justify-center transition active:scale-95">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                    </svg>
+                </button>
+                <button id="btn-sound" type="button" title="Ses Aç/Kapat" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition">🔊</button>
+                <button id="btn-rules" type="button" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">Kurallar</button>
+                <button id="btn-restart" type="button" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition">Yeni Oyun</button>
+                <button id="btn-home" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">Menüye Dön</button>
+            </div>
+        </header>
+
+        <!-- Sıra Göstergesi & AI Düşünüyor -->
+        <div class="flex items-center gap-2">
+            <div class="px-4 py-1.5 rounded-full bg-white/95 shadow-sm border border-slate-200 flex items-center gap-2">
+                <span id="turn-dot" class="w-4 h-4 rounded-full inline-block sphere-purple"></span>
+                <span id="turn-text" class="text-sm font-extrabold text-slate-800">Sıra: Mor</span>
+            </div>
+            <div id="ai-thinking" class="hidden px-3 py-1.5 rounded-full bg-purple-100 text-purple-700 text-xs font-bold animate-pulse">AI düşünüyor...</div>
+        </div>
+
+        <!-- Oyun Alanı -->
+        <div class="w-full flex flex-col lg:flex-row items-center justify-center gap-4">
+            <!-- Mor Tepsi & Konuşma Balonu -->
+            <div class="relative w-full lg:w-36 bg-white/90 rounded-2xl shadow-md border border-purple-100 p-3 flex flex-col items-center">
+                <div id="chat-bubble-purple" class="hidden chat-bubble-pop absolute -top-12 left-1/2 -translate-x-1/2 z-30 max-w-[180px] px-3 py-1.5 rounded-2xl bg-purple-700 text-white text-xs font-bold shadow-lg whitespace-nowrap"></div>
+                <div class="w-6 h-6 rounded-full sphere-purple mb-1"></div>
+                <div class="text-xs font-black text-purple-700">Mor</div>
+                <div id="score-purple" class="text-[11px] font-bold text-slate-500 mb-2">Alınan: 0 / 4</div>
+                <div id="tray-purple" class="flex flex-wrap justify-center lg:grid lg:grid-cols-2 gap-1.5"></div>
+            </div>
+
+            <!-- Küre 7x7 Tabla -->
+            <section id="kure-board-wrap" class="w-full max-w-[490px] flex flex-col items-center gap-2">
+                <div class="w-full flex items-center justify-between px-1">
+                    <span id="kure-hint" class="text-[11px] font-bold text-sky-900 bg-sky-100/90 px-2.5 py-1 rounded-full">
+                        Bir taş seç; seçili taşınla oyna veya kilitleyici küreye dokunarak değiştir
+                    </span>
+                </div>
+                <div id="board" class="kure-board w-full aspect-square rounded-[2rem] p-2.5 sm:p-3.5 grid grid-cols-7 grid-rows-7 gap-1.5 sm:gap-2"></div>
+            </section>
+
+            <!-- Surakarta Tabla + Tam Ekran -->
+            <section id="surakarta-board-wrap" class="hidden w-full max-w-[490px] flex flex-col items-center gap-2">
+                <div class="w-full flex items-center justify-between px-1">
+                    <span id="sura-chain-hint" class="text-[11px] font-bold text-purple-800 bg-purple-100/90 px-2.5 py-1 rounded-full">
+                        Taş seç → Komşu boş kareye git veya halkadan dönüp rakip al
+                    </span>
+                    <button type="button" data-fs-target="surakarta-board-wrap" class="fullscreen-btn px-2.5 py-1 rounded-xl bg-white/95 hover:bg-white border border-slate-200 shadow-sm text-[11px] font-extrabold text-slate-700 flex items-center gap-1">
+                        <span>⛶</span>
+                        <span class="fs-label">Tam Ekran</span>
+                    </button>
+                </div>
+                <div class="surakarta-board-wrap w-full aspect-square rounded-[2rem] p-2 sm:p-3">
+                    <svg id="surakarta-svg" viewBox="0 0 600 600" class="w-full h-full"></svg>
+                </div>
+            </section>
+
+            <!-- Mangala Tabla + Tam Ekran -->
+            <section id="mangala-board-wrap" class="hidden w-full max-w-[540px] flex flex-col items-center gap-2">
+                <div class="w-full flex items-center justify-between px-1">
+                    <span id="mangala-hint" class="text-[11px] font-bold text-emerald-800 bg-emerald-100/90 px-2.5 py-1 rounded-full">
+                        Kendi kuyularından birini seçerek saat yönünün tersine dağıt
+                    </span>
+                    <button type="button" data-fs-target="mangala-board-wrap" class="fullscreen-btn px-2.5 py-1 rounded-xl bg-white/95 hover:bg-white border border-slate-200 shadow-sm text-[11px] font-extrabold text-slate-700 flex items-center gap-1">
+                        <span>⛶</span>
+                        <span class="fs-label">Tam Ekran</span>
+                    </button>
+                </div>
+                <div class="w-full rounded-[2rem] bg-gradient-to-br from-emerald-800 via-teal-800 to-slate-900 border-4 border-white/85 shadow-2xl p-3 sm:p-4">
+                    <div class="flex items-stretch justify-between gap-2 sm:gap-3">
+                        <div class="w-16 sm:w-20 rounded-2xl bg-amber-950/75 border-2 border-orange-400/60 p-2 flex flex-col items-center justify-between text-center shadow-inner">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-orange-300">Turuncu<br>Hazine</span>
+                            <span id="mangala-hazine-orange" class="text-2xl sm:text-3xl font-black text-white my-1">0</span>
+                            <div class="flex flex-wrap justify-center gap-0.5 max-h-14 overflow-hidden" id="mangala-hazine-dots-orange"></div>
+                        </div>
+
+                        <div class="flex-1 flex flex-col justify-between gap-3">
+                            <div>
+                                <div class="flex items-center justify-between text-[10px] font-extrabold text-orange-200 mb-1 px-1">
+                                    <span>Turuncu Kuyular (←)</span>
+                                    <span>5 ← 0</span>
+                                </div>
+                                <div id="mangala-row-orange" class="grid grid-cols-6 gap-1.5 sm:gap-2"></div>
+                            </div>
+
+                            <div class="h-0.5 w-full rounded-full bg-white/15"></div>
+
+                            <div>
+                                <div id="mangala-row-purple" class="grid grid-cols-6 gap-1.5 sm:gap-2"></div>
+                                <div class="flex items-center justify-between text-[10px] font-extrabold text-purple-200 mt-1 px-1">
+                                    <span>Mor Kuyular (→)</span>
+                                    <span>0 → 5</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="w-16 sm:w-20 rounded-2xl bg-purple-950/75 border-2 border-purple-400/60 p-2 flex flex-col items-center justify-between text-center shadow-inner">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-purple-200">Mor<br>Hazine</span>
+                            <span id="mangala-hazine-purple" class="text-2xl sm:text-3xl font-black text-white my-1">0</span>
+                            <div class="flex flex-wrap justify-center gap-0.5 max-h-14 overflow-hidden" id="mangala-hazine-dots-purple"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Kızma Birader (Ludo - 4 Kişilik) + Tam Ekran -->
+            <section id="ludo-board-wrap" class="hidden w-full max-w-[490px] flex flex-col items-center gap-2.5">
+                <div class="w-full flex justify-end px-1">
+                    <button type="button" data-fs-target="ludo-board-wrap" class="fullscreen-btn px-2.5 py-1 rounded-xl bg-white/95 hover:bg-white border border-slate-200 shadow-sm text-[11px] font-extrabold text-slate-700 flex items-center gap-1">
+                        <span>⛶</span>
+                        <span class="fs-label">Tam Ekran</span>
+                    </button>
+                </div>
+                <div class="ludo-board-wrap w-full aspect-square rounded-[2rem] p-2 sm:p-3 relative">
+                    <svg id="ludo-svg" viewBox="0 0 450 450" class="w-full h-full"></svg>
+                </div>
+                <div class="flex items-center gap-3 bg-white/95 px-5 py-2.5 rounded-2xl shadow-md border border-slate-200">
+                    <div id="ludo-dice-display" class="dice-box w-12 h-12 rounded-xl bg-slate-100 border-2 border-slate-300 flex items-center justify-center text-2xl font-black text-slate-800 shadow-inner">🎲</div>
+                    <button id="btn-ludo-roll" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-extrabold text-sm shadow-md transition active:scale-95">Zar At</button>
+                    <span id="ludo-status" class="text-xs font-bold text-slate-600">Sıra sende</span>
+                </div>
+            </section>
+
+            <!-- Turuncu Tepsi & Konuşma Balonu -->
+            <div class="relative w-full lg:w-36 bg-white/90 rounded-2xl shadow-md border border-orange-100 p-3 flex flex-col items-center">
+                <div id="chat-bubble-orange" class="hidden chat-bubble-pop absolute -top-12 left-1/2 -translate-x-1/2 z-30 max-w-[180px] px-3 py-1.5 rounded-2xl bg-orange-600 text-white text-xs font-bold shadow-lg whitespace-nowrap"></div>
+                <div class="w-6 h-6 rounded-full sphere-orange mb-1"></div>
+                <div class="text-xs font-black text-orange-600">Turuncu</div>
+                <div id="score-orange" class="text-[11px] font-bold text-slate-500 mb-2">Alınan: 0 / 4</div>
+                <div id="tray-orange" class="flex flex-wrap justify-center lg:grid lg:grid-cols-2 gap-1.5"></div>
+            </div>
+        </div>
+
+        <!-- Kızma Birader 4 Oyuncu Alt Şeridi (Yeşil & Mavi) -->
+        <div id="ludo-extra-players" class="hidden w-full max-w-2xl grid-cols-2 gap-3">
+            <div class="relative bg-white/90 rounded-2xl shadow-sm border border-emerald-100 p-2.5 flex items-center justify-between">
+                <div id="chat-bubble-green" class="hidden chat-bubble-pop absolute -top-10 left-4 z-30 px-3 py-1 rounded-2xl bg-emerald-600 text-white text-xs font-bold shadow-lg whitespace-nowrap"></div>
+                <div class="flex items-center gap-2">
+                    <span class="w-5 h-5 rounded-full sphere-green inline-block"></span>
+                    <span class="text-xs font-black text-emerald-700">Yeşil</span>
+                </div>
+                <span id="score-green" class="text-[11px] font-bold text-slate-600">Hedefte: 0 / 4</span>
+            </div>
+            <div class="relative bg-white/90 rounded-2xl shadow-sm border border-blue-100 p-2.5 flex items-center justify-between">
+                <div id="chat-bubble-blue" class="hidden chat-bubble-pop absolute -top-10 right-4 z-30 px-3 py-1 rounded-2xl bg-blue-600 text-white text-xs font-bold shadow-lg whitespace-nowrap"></div>
+                <div class="flex items-center gap-2">
+                    <span class="w-5 h-5 rounded-full sphere-blue inline-block"></span>
+                    <span class="text-xs font-black text-blue-700">Mavi</span>
+                </div>
+                <span id="score-blue" class="text-[11px] font-bold text-slate-600">Hedefte: 0 / 4</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sohbet Paneli (Açılır Kutu) -->
+    <div id="chat-panel" class="hidden fixed bottom-4 left-4 z-40 w-72 bg-white/95 backdrop-blur rounded-2xl shadow-2xl border border-slate-200 p-3">
+        <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-black text-slate-700">Sohbet &amp; Emoji</span>
+            <button id="btn-chat-close" type="button" class="text-slate-400 hover:text-slate-700 text-sm font-bold">✕</button>
+        </div>
+        <div class="grid grid-cols-4 gap-1.5 mb-2">
+            <button type="button" class="chat-emoji-btn py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-lg transition">😄</button>
+            <button type="button" class="chat-emoji-btn py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-lg transition">👏</button>
+            <button type="button" class="chat-emoji-btn py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-lg transition">🔥</button>
+            <button type="button" class="chat-emoji-btn py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-lg transition">😎</button>
+            <button type="button" class="chat-emoji-btn py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-lg transition">😱</button>
+            <button type="button" class="chat-emoji-btn py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-lg transition">👍</button>
+            <button type="button" class="chat-emoji-btn py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-lg transition">❤️</button>
+            <button type="button" class="chat-emoji-btn py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-lg transition">😂</button>
+        </div>
+        <form id="chat-form" class="flex gap-1.5">
+            <input id="chat-input" type="text" maxlength="40" placeholder="Mesaj yaz..." class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-sky-400">
+            <button type="submit" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">Gönder</button>
+        </form>
+    </div>
+
+    <!-- Kurallar Modalı -->
+    <div id="rules-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl p-6">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-black text-slate-900">Nasıl Oynanır?</h3>
+                <button id="btn-close-rules" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
+            </div>
+            <ul id="rules-list-kure" class="space-y-2.5 text-sm text-slate-600 leading-relaxed">
+                <li class="flex gap-2"><span class="font-bold text-sky-600">1.</span><span><strong>Dizilim:</strong> Üst sırada 6 Turuncu + 1 Mor, alt sırada 6 Mor + 1 Turuncu taş bulunur.</span></li>
+                <li class="flex gap-2"><span class="font-bold text-sky-600">2.</span><span><strong>Hareket &amp; Bağlılık:</strong> Taşını ileri, geri veya çapraz 1 boş kareye oynat (yana gidilmez). Seçtiğin taşla devam etmelisin; ancak rakip taş alan <strong>kilitleyici bir küreye</strong> dokunursan seçimi o küreye değiştirebilirsin.</span></li>
+                <li class="flex gap-2"><span class="font-bold text-sky-600">3.</span><span><strong>4'lü Sıra Yasağı &amp; Taş Alma:</strong> Yatay, dikey veya çapraz 4 ve üzeri aynı renk taş yan yana dizilemez. Düz çizgide iki kendi taşın arasına aldığın rakip taşları toplarsın.</span></li>
+                <li class="flex gap-2"><span class="font-bold text-sky-600">4.</span><span><strong>Kazanma:</strong> 4 rakip taş toplayan ilk oyuncu kazanır!</span></li>
+            </ul>
+            <ul id="rules-list-surakarta" class="hidden space-y-2.5 text-sm text-slate-600 leading-relaxed">
+                <li class="flex gap-2"><span class="font-bold text-purple-600">1.</span><span><strong>Normal Hareket:</strong> Taşını yatay, dikey veya çapraz komşu boş tek bir kesişime oynatabilirsin.</span></li>
+                <li class="flex gap-2"><span class="font-bold text-purple-600">2.</span><span><strong>Halkadan Dönerek Alma:</strong> Boş çizgiler boyunca ilerleyip en az bir köşe halkasını dönerek (gerekirse birden fazla halka geçerek) taş atlamadan ilk karşılaştığın rakip taşı alır ve karesine yerleşirsin.</span></li>
+                <li class="flex gap-2"><span class="font-bold text-purple-600">3.</span><span><strong>Kazanma:</strong> Rakibin 12 taşını toplayan veya taş avantajıyla kazanan oyuncu galip gelir.</span></li>
+            </ul>
+            <ul id="rules-list-mangala" class="hidden space-y-2.5 text-sm text-slate-600 leading-relaxed">
+                <li class="flex gap-2"><span class="font-bold text-emerald-600">1.</span><span><strong>Dizilim ve Dağıtım:</strong> Her oyuncunun 6 kuyusunda 4'er taş (toplam 48 taş) ve 1 büyük hazinesi bulunur. Kendi kuyundan aldığın taşları saat yönünün tersine tek tek dağıtırsın; son taş 1 taşsa kendi kuyuna da bırakılır. Rakip hazinesi atlanır.</span></li>
+                <li class="flex gap-2"><span class="font-bold text-emerald-600">2.</span><span><strong>Ekstra Sıra ve Taş Alma:</strong> Son taşın kendi hazinene düşerse tekrar oynarsın. Son taşın rakip kuyuyu çift sayı (2, 4, 6...) yaparsa o kuyudaki tüm taşları alırsın. Son taşın kendi boş kuyuna düşer ve tam karşısındaki rakip kuyuda taş varsa, hem kendi taşını hem karşısındaki rakip taşları hazinene alırsın.</span></li>
+                <li class="flex gap-2"><span class="font-bold text-emerald-600">3.</span><span><strong>Bitiş:</strong> Bir tarafın 6 kuyusu tamamen boşaldığında rakibin kalan kuyu taşları o oyuncunun hazinesine eklenir; hazinesinde en çok taş biriken kazanır.</span></li>
+            </ul>
+            <ul id="rules-list-ludo" class="hidden space-y-2.5 text-sm text-slate-600 leading-relaxed">
+                <li class="flex gap-2"><span class="font-bold text-amber-600">1.</span><span><strong>4 Kişilik Yarış:</strong> Mor, Turuncu, Yeşil ve Mavi olmak üzere 4 oyuncu yarışır. Zar <strong>6</strong> geldiğinde evinden piyon çıkarabilirsin.</span></li>
+                <li class="flex gap-2"><span class="font-bold text-amber-600">2.</span><span><strong>Kırma:</strong> Rakip piyonun üstüne gelirsen onu evine geri gönderirsin!</span></li>
+                <li class="flex gap-2"><span class="font-bold text-amber-600">3.</span><span><strong>Kazanma:</strong> 4 piyonunu hedefe ulaştıran kazanır.</span></li>
+            </ul>
+            <button id="btn-ok-rules" type="button" class="w-full mt-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-sm">Anladım</button>
+        </div>
+    </div>
+
+    <!-- Kazanma Modalı -->
+    <div id="win-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-white rounded-3xl shadow-2xl p-6 text-center">
+            <div class="text-5xl mb-2">🏆</div>
+            <h3 id="win-title" class="text-2xl font-black text-slate-900">Tebrikler!</h3>
+            <p id="win-desc" class="text-sm font-semibold text-slate-500 mt-1 mb-5">Mor kazandı!</p>
+            <div class="flex gap-2">
+                <button id="btn-win-restart" type="button" class="flex-1 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-sm">Tekrar Oyna</button>
+                <button id="btn-win-home" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">Menü</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Bildirim -->
+    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[80] px-4 py-2 rounded-full bg-slate-900/90 text-white text-xs font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+    <script>
+        /* =========================================================
+           1. SABİTLER & DURUM DEĞİŞKENLERİ
+           ========================================================= */
+        const PURPLE = 'purple', ORANGE = 'orange', GREEN = 'green', BLUE = 'blue';
+        const LUDO_PLAYERS = [PURPLE, ORANGE, GREEN, BLUE];
+        const KURE_SIZE = 7, SURA_SIZE = 6, MANGALA_PITS = 6;
+        const KURE_TARGET = 4, SURA_TARGET = 12, MANGALA_WIN_THRESHOLD = 25;
+        const ORTHO_DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+        const ALL_DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]];
+        const FOUR_LINE_DIRS = [[0, 1], [1, 0], [1, 1], [1, -1]];
+        const LEGACY_SEEDED_CODES = new Set(['KURE01', 'SURA02', 'MANG03', 'LUDO04']);
+
+        const FIREBASE_CONFIG = {
+            apiKey: '',
+            authDomain: '',
+            databaseURL: '',
+            projectId: '',
+            storageBucket: '',
+            messagingSenderId: '',
+            appId: ''
+        };
+
+        let activeGame = 'kure';
+        let gameMode = '2p';
+        let board = [];
+        let currentTurn = PURPLE;
+        let selected = null;
+        let validMoves = [];
+        let captured = { purple: 0, orange: 0 };
+        let isAnimating = false;
+        let gameOver = false;
+        let soundOn = true;
+        let lastLoopHighlight = [];
+        let activeArcAnim = null;
+
+        let activeRoomCode = null;
+        let myOnlineColor = null;
+        let roomListenerRef = null;
+        let isFirebaseActive = false;
+        let firebaseDb = null;
+        let lastChatTs = 0;
+        const myClientId = 'client_' + Math.random().toString(36).slice(2, 10);
+        const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('strateji_oyunlari_v5_channel') : null;
+        const LOCAL_ROOMS_STORAGE_KEY = 'kure_local_rooms';
+        const screenGames = document.getElementById('screen-games');
+        const screenMode = document.getElementById('screen-mode');
+        const screenRooms = document.getElementById('screen-rooms');
+        const screenGame = document.getElementById('screen-game');
+        const kureBoardWrap = document.getElementById('kure-board-wrap');
+        const surakartaBoardWrap = document.getElementById('surakarta-board-wrap');
+        const mangalaBoardWrap = document.getElementById('mangala-board-wrap');
+        const ludoBoardWrap = document.getElementById('ludo-board-wrap');
+        const ludoExtraPlayers = document.getElementById('ludo-extra-players');
+        const kureHint = document.getElementById('kure-hint');
+        const suraChainHint = document.getElementById('sura-chain-hint');
+        const mangalaHint = document.getElementById('mangala-hint');
+
+        const boardEl = document.getElementById('board');
+        const suraSvg = document.getElementById('surakarta-svg');
+        const mangalaRowPurpleEl = document.getElementById('mangala-row-purple');
+        const mangalaRowOrangeEl = document.getElementById('mangala-row-orange');
+        const mangalaHazinePurpleEl = document.getElementById('mangala-hazine-purple');
+        const mangalaHazineOrangeEl = document.getElementById('mangala-hazine-orange');
+        const mangalaHazineDotsPurpleEl = document.getElementById('mangala-hazine-dots-purple');
+        const mangalaHazineDotsOrangeEl = document.getElementById('mangala-hazine-dots-orange');
+        const ludoSvg = document.getElementById('ludo-svg');
+        const ludoDiceDisplay = document.getElementById('ludo-dice-display');
+        const btnLudoRoll = document.getElementById('btn-ludo-roll');
+        const ludoStatus = document.getElementById('ludo-status');
+
+        const turnDot = document.getElementById('turn-dot');
+        const turnText = document.getElementById('turn-text');
+        const scorePurpleEl = document.getElementById('score-purple');
+        const scoreOrangeEl = document.getElementById('score-orange');
+        const scoreGreenEl = document.getElementById('score-green');
+        const scoreBlueEl = document.getElementById('score-blue');
+        const trayPurpleEl = document.getElementById('tray-purple');
+        const trayOrangeEl = document.getElementById('tray-orange');
+        const aiThinkingEl = document.getElementById('ai-thinking');
+        const hudGameTitle = document.getElementById('hud-game-title');
+        const hudSubtitle = document.getElementById('hud-subtitle');
+        const hudOnlineInfo = document.getElementById('hud-online-info');
+        const hudOnlineText = document.getElementById('hud-online-text');
+        const btnDeleteRoom = document.getElementById('btn-delete-room');
+
+        const rulesModal = document.getElementById('rules-modal');
+        const rulesListKure = document.getElementById('rules-list-kure');
+        const rulesListSura = document.getElementById('rules-list-surakarta');
+        const rulesListMangala = document.getElementById('rules-list-mangala');
+        const rulesListLudo = document.getElementById('rules-list-ludo');
+        const winModal = document.getElementById('win-modal');
+        const winTitle = document.getElementById('win-title');
+        const winDesc = document.getElementById('win-desc');
+        const toastEl = document.getElementById('toast');
+
+        const connText = document.getElementById('conn-text');
+        const roomsListContainer = document.getElementById('rooms-list');
+        const waitingRoomBox = document.getElementById('waiting-room-box');
+        const btnRoomCreate = document.getElementById('btn-room-create');
+
+        let toastTimer = null;
+        function showToast(msg) {
+            toastEl.textContent = msg;
+            toastEl.classList.remove('opacity-0');
+            toastEl.classList.add('opacity-100');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toastEl.classList.remove('opacity-100');
+                toastEl.classList.add('opacity-0');
+            }, 2200);
+        }
+
+        function getPlayerLabel(c) {
+            return c === PURPLE ? 'Mor' : c === ORANGE ? 'Turuncu' : c === GREEN ? 'Yeşil' : c === BLUE ? 'Mavi' : 'Oyuncu';
+        }
+        function getNextTurnColor(c) {
+            if (activeGame === 'ludo') return LUDO_PLAYERS[(LUDO_PLAYERS.indexOf(c) + 1) % LUDO_PLAYERS.length];
+            return c === PURPLE ? ORANGE : PURPLE;
+        }
+
+        let audioCtx = null;
+        function playTone(type) {
+            if (!soundOn) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                const now = audioCtx.currentTime;
+                if (type === 'select') { osc.frequency.setValueAtTime(520, now); gain.gain.setValueAtTime(0.08, now); osc.start(now); osc.stop(now + 0.08); }
+                else if (type === 'move') { osc.frequency.setValueAtTime(340, now); osc.frequency.exponentialRampToValueAtTime(480, now + 0.11); gain.gain.setValueAtTime(0.1, now); osc.start(now); osc.stop(now + 0.12); }
+                else if (type === 'capture') { osc.frequency.setValueAtTime(580, now); osc.frequency.exponentialRampToValueAtTime(880, now + 0.18); gain.gain.setValueAtTime(0.13, now); osc.start(now); osc.stop(now + 0.19); }
+                else if (type === 'win') { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => { const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.connect(g); g.connect(audioCtx.destination); o.frequency.value = f; g.gain.setValueAtTime(0.11, now + i * 0.11); o.start(now + i * 0.11); o.stop(now + i * 0.11 + 0.18); }); }
+                else { osc.frequency.setValueAtTime(190, now); gain.gain.setValueAtTime(0.08, now); osc.start(now); osc.stop(now + 0.12); }
+            } catch (e) {}
+        }
+
+        async function ensureCloudReady() {
+            if (!FIREBASE_CONFIG.databaseURL || !window.firebase) {
+                isFirebaseActive = false;
+                if (connText) connText.textContent = 'Yerel Test Modu';
+                return;
+            }
+            try {
+                if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+                firebaseDb = firebase.database();
+                isFirebaseActive = true;
+                if (connText) connText.textContent = 'Online Aktif';
+            } catch (e) {
+                isFirebaseActive = false;
+                if (connText) connText.textContent = 'Yerel Test Modu';
+            }
+        }
+
+        function showScreen(name) {
+            screenGames.classList.toggle('hidden', name !== 'games');
+            screenMode.classList.toggle('hidden', name !== 'mode');
+            screenRooms.classList.toggle('hidden', name !== 'rooms');
+            screenGame.classList.toggle('hidden', name !== 'game');
+        }
+
+        function updateGameBadges() {
+            const labelMap = { kure: 'KÜRE', surakarta: 'SURAKARTA', mangala: 'MANGALA', ludo: 'KIZMA BİRADER' };
+            const txt = labelMap[activeGame] || 'KÜRE';
+            document.getElementById('mode-game-badge').textContent = txt;
+            document.getElementById('rooms-game-badge').textContent = txt;
+            hudGameTitle.textContent = txt;
+        }
+
+        function updateTrayLayout() {
+            kureBoardWrap.classList.toggle('hidden', activeGame !== 'kure');
+            surakartaBoardWrap.classList.toggle('hidden', activeGame !== 'surakarta');
+            mangalaBoardWrap.classList.toggle('hidden', activeGame !== 'mangala');
+            ludoBoardWrap.classList.toggle('hidden', activeGame !== 'ludo');
+            ludoExtraPlayers.classList.toggle('hidden', activeGame !== 'ludo');
+            ludoExtraPlayers.classList.toggle('grid', activeGame === 'ludo');
+
+            if (activeGame === 'mangala') {
+                const pStore = mangalaState?.hazine?.purple ?? 0;
+                const oStore = mangalaState?.hazine?.orange ?? 0;
+                scorePurpleEl.textContent = `Hazine: ${pStore} / 48`;
+                scoreOrangeEl.textContent = `Hazine: ${oStore} / 48`;
+                trayPurpleEl.innerHTML = '';
+                trayOrangeEl.innerHTML = '';
+                return;
+            }
+            if (activeGame === 'ludo') {
+                scorePurpleEl.textContent = `Hedefte: ${ludoFinished(PURPLE)} / 4`;
+                scoreOrangeEl.textContent = `Hedefte: ${ludoFinished(ORANGE)} / 4`;
+                if (scoreGreenEl) scoreGreenEl.textContent = `Hedefte: ${ludoFinished(GREEN)} / 4`;
+                if (scoreBlueEl) scoreBlueEl.textContent = `Hedefte: ${ludoFinished(BLUE)} / 4`;
+                trayPurpleEl.innerHTML = '';
+                trayOrangeEl.innerHTML = '';
+                return;
+            }
+            const target = activeGame === 'surakarta' ? SURA_TARGET : KURE_TARGET;
+            scorePurpleEl.textContent = `Alınan: ${captured.purple} / ${target}`;
+            scoreOrangeEl.textContent = `Alınan: ${captured.orange} / ${target}`;
+            trayPurpleEl.className = activeGame === 'surakarta' ? 'grid grid-cols-4 lg:grid-cols-3 gap-1' : 'flex flex-wrap justify-center lg:grid lg:grid-cols-2 gap-1.5';
+            trayOrangeEl.className = activeGame === 'surakarta' ? 'grid grid-cols-4 lg:grid-cols-3 gap-1' : 'flex flex-wrap justify-center lg:grid lg:grid-cols-2 gap-1.5';
+            const slotSize = activeGame === 'surakarta' ? 'w-5 h-5' : 'w-8 h-8';
+            trayPurpleEl.innerHTML = ''; trayOrangeEl.innerHTML = '';
+            for (let i = 0; i < target; i++) {
+                const s1 = document.createElement('div'); s1.className = `tray-slot ${slotSize} rounded-full flex items-center justify-center p-0.5`;
+                if (i < captured.purple) { const m = document.createElement('div'); m.className = 'mini-sphere sphere-purple'; s1.appendChild(m); }
+                trayPurpleEl.appendChild(s1);
+
+                const s2 = document.createElement('div'); s2.className = `tray-slot ${slotSize} rounded-full flex items-center justify-center p-0.5`;
+                if (i < captured.orange) { const m = document.createElement('div'); m.className = 'mini-sphere sphere-orange'; s2.appendChild(m); }
+                trayOrangeEl.appendChild(s2);
+            }
+        }
+
+        function updateHUD() {
+            turnDot.className = `w-4 h-4 rounded-full inline-block sphere-${currentTurn}`;
+            turnText.textContent = gameOver ? 'Oyun Bitti' : `Sıra: ${getPlayerLabel(currentTurn)}`;
+            updateTrayLayout();
+        }
+
+        function showWinModal(winnerColor) {
+            playTone('win');
+            winTitle.textContent = winnerColor === 'draw' ? 'Oyun Berabere!' : 'Tebrikler!';
+            winDesc.textContent = winnerColor === 'draw' ? 'Hazinedeki taşlar eşit!' : `${getPlayerLabel(winnerColor)} oyunu kazandı!`;
+            winModal.classList.remove('hidden');
+            winModal.classList.add('flex');
+        }
+
+        function canInteractNow() {
+            if (gameOver || isAnimating) return false;
+            if (gameMode === 'ai' && currentTurn !== PURPLE) return false;
+            if (gameMode === 'online') {
+                if (!myOnlineColor || myOnlineColor === 'spectator') return false;
+                if (currentTurn !== myOnlineColor) return false;
+            }
+            return true;
+        }
+
+        function renderActiveBoard() {
+            if (activeGame === 'surakarta') renderSurakartaBoard();
+            else if (activeGame === 'mangala') renderMangalaBoard();
+            else if (activeGame === 'ludo') renderLudoBoard();
+            else renderKureBoard();
+        }
+
+        /* =========================================================
+           1B. TAM EKRAN KONTROLLERİ (HEADER & OYUN SAHNELERİ)
+           ========================================================= */
+        let pseudoFullscreenEl = null;
+
+        function getFullscreenElement() {
+            return document.fullscreenElement || document.webkitFullscreenElement || pseudoFullscreenEl;
+        }
+
+        function updateFullscreenButtons() {
+            const activeFs = getFullscreenElement();
+            document.querySelectorAll('.fullscreen-btn').forEach(btn => {
+                const targetId = btn.dataset.fsTarget || null;
+                const isThisActive = Boolean(activeFs) && (
+                    (!targetId && activeFs === document.documentElement) ||
+                    (targetId && activeFs && activeFs.id === targetId)
+                );
+                const label = btn.querySelector('.fs-label');
+                if (label) label.textContent = isThisActive ? 'Çık' : 'Tam Ekran';
+                btn.title = isThisActive ? 'Tam Ekrandan Çık' : 'Tam Ekran';
+            });
+        }
+
+        function clearPseudoFullscreen() {
+            if (pseudoFullscreenEl) {
+                pseudoFullscreenEl.classList.remove('pseudo-fullscreen');
+                pseudoFullscreenEl = null;
+            }
+            updateFullscreenButtons();
+        }
+
+        async function toggleFullscreen(targetEl = null) {
+            const currentFs = document.fullscreenElement || document.webkitFullscreenElement;
+            if (currentFs || pseudoFullscreenEl) {
+                clearPseudoFullscreen();
+                if (currentFs) {
+                    try {
+                        if (document.exitFullscreen) await document.exitFullscreen();
+                        else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+                    } catch (e) {}
+                }
+                updateFullscreenButtons();
+                return;
+            }
+
+            const el = targetEl || document.documentElement;
+            try {
+                if (el.requestFullscreen) {
+                    await el.requestFullscreen();
+                } else if (el.webkitRequestFullscreen) {
+                    await el.webkitRequestFullscreen();
+                } else {
+                    el.classList.add('pseudo-fullscreen');
+                    pseudoFullscreenEl = el;
+                }
+            } catch (e) {
+                el.classList.add('pseudo-fullscreen');
+                pseudoFullscreenEl = el;
+                showToast('Tam ekran görünümü açıldı');
+            }
+            updateFullscreenButtons();
+        }
+
+        document.addEventListener('fullscreenchange', () => {
+            if (!document.fullscreenElement) clearPseudoFullscreen();
+            updateFullscreenButtons();
+        });
+        document.addEventListener('webkitfullscreenchange', () => {
+            if (!document.webkitFullscreenElement) clearPseudoFullscreen();
+            updateFullscreenButtons();
+        });
+
+        /* =========================================================
+           2. KÜRE (7x7) - YANA YASAK, KİLİTLİ SEÇİM, 4'LÜ SIRA YASAĞI
+           ========================================================= */
+        function createInitialKureBoard() {
+            const b = Array.from({ length: KURE_SIZE }, () => Array(KURE_SIZE).fill(null));
+            for (let c = 0; c < KURE_SIZE; c++) {
+                const topIsPurple = (c === KURE_SIZE - 1);
+                b[0][c] = { color: topIsPurple ? PURPLE : ORANGE };
+                b[KURE_SIZE - 1][c] = { color: topIsPurple ? ORANGE : PURPLE };
+            }
+            return b;
+        }
+        function inKure(r, c) { return r >= 0 && r < KURE_SIZE && c >= 0 && c < KURE_SIZE; }
+
+        function getKureCaptures(b, r, c, color) {
+            const enemy = color === PURPLE ? ORANGE : PURPLE, caps = [];
+            for (const [dr, dc] of ORTHO_DIRS) {
+                const line = []; let nr = r + dr, nc = c + dc;
+                while (inKure(nr, nc) && b[nr][nc]?.color === enemy) { line.push({ r: nr, c: nc }); nr += dr; nc += dc; }
+                if (line.length > 0 && inKure(nr, nc) && b[nr][nc]?.color === color) caps.push(...line);
+            }
+            return caps;
+        }
+
+        function wouldFormKureFourInRow(b, fr, fc, tr, tc, color) {
+            const sim = b.map(row => row.map(cell => cell ? { ...cell } : null));
+            sim[tr][tc] = { color };
+            sim[fr][fc] = null;
+            const caps = getKureCaptures(sim, tr, tc, color);
+            caps.forEach(pos => { sim[pos.r][pos.c] = null; });
+
+            for (let r = 0; r < KURE_SIZE; r++) {
+                for (let c = 0; c < KURE_SIZE; c++) {
+                    if (sim[r][c]?.color !== color) continue;
+                    for (const [dr, dc] of FOUR_LINE_DIRS) {
+                        let count = 1;
+                        let nr = r + dr, nc = c + dc;
+                        while (inKure(nr, nc) && sim[nr][nc]?.color === color) {
+                            count++;
+                            if (count >= 4) return true;
+                            nr += dr;
+                            nc += dc;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        function getValidKureMoves(b, r, c) {
+            const p = b[r]?.[c]; if (!p) return [];
+            const moves = [];
+            for (const [dr, dc] of ALL_DIRS) {
+                if (dr === 0) continue; // Yatay (yana) hamle yasak
+                const nr = r + dr, nc = c + dc;
+                if (!inKure(nr, nc) || b[nr][nc]) continue;
+                if (wouldFormKureFourInRow(b, r, c, nr, nc, p.color)) continue;
+
+                const sim = b.map(row => row.map(cell => cell ? { ...cell } : null));
+                sim[nr][nc] = { color: p.color };
+                sim[r][c] = null;
+                const caps = getKureCaptures(sim, nr, nc, p.color);
+                moves.push({ r: nr, c: nc, isLockingCapture: caps.length > 0, capCount: caps.length });
+            }
+            return moves;
+        }
+
+        function isLockingSphere(b, r, c, color) {
+            if (!b[r]?.[c] || b[r][c].color !== color) return false;
+            return getValidKureMoves(b, r, c).some(m => m.isLockingCapture);
+        }
+
+        function hasAnyKureMoveForColor(b, color) {
+            for (let r = 0; r < KURE_SIZE; r++) {
+                for (let c = 0; c < KURE_SIZE; c++) {
+                    if (b[r][c]?.color === color && getValidKureMoves(b, r, c).length > 0) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        function renderKureBoard() {
+            boardEl.innerHTML = '';
+            const mSet = new Set(validMoves.map(m => `${m.r},${m.c}`));
+            const interactive = canInteractNow();
+
+            for (let r = 0; r < KURE_SIZE; r++) for (let c = 0; c < KURE_SIZE; c++) {
+                const cell = document.createElement('div');
+                cell.className = 'kure-cell rounded-xl flex items-center justify-center relative';
+                if (mSet.has(`${r},${c}`)) cell.classList.add('valid-move');
+                if (selected && selected.r === r && selected.c === c) cell.classList.add('selected-cell');
+                const p = board[r]?.[c];
+                if (p) {
+                    if (interactive && selected && !(selected.r === r && selected.c === c) && p.color === currentTurn && isLockingSphere(board, r, c, currentTurn)) {
+                        cell.classList.add('locking-option');
+                    }
+                    const s = document.createElement('div');
+                    s.className = `sphere ${p.color === PURPLE ? 'sphere-purple' : 'sphere-orange'}`;
+                    cell.appendChild(s);
+                }
+                cell.addEventListener('click', () => handleKureClick(r, c));
+                boardEl.appendChild(cell);
+            }
+
+            if (kureHint) {
+                if (!interactive) kureHint.textContent = 'Sıra bekleniyor...';
+                else if (!selected) kureHint.textContent = 'Oyuna başlamak veya hamle yapmak için kendi küreni seç';
+                else kureHint.textContent = 'Seçili kürenle oyna; rakip alan kilitleyici küreye dokunarak seçimi değiştirebilirsin';
+            }
+        }
+
+        async function handleKureClick(r, c) {
+            if (!canInteractNow()) return;
+            const p = board[r]?.[c];
+
+            if (selected && validMoves.some(m => m.r === r && m.c === c)) {
+                await executeKureMove(selected.r, selected.c, r, c, true);
+                return;
+            }
+
+            if (p && p.color === currentTurn) {
+                if (selected && selected.r === r && selected.c === c) {
+                    const movesHere = getValidKureMoves(board, r, c);
+                    if (movesHere.length > 0) {
+                        validMoves = movesHere;
+                        playTone('select');
+                        renderKureBoard();
+                    } else {
+                        showToast('Bu taşın geçerli hamlesi yok');
+                    }
+                    return;
+                }
+
+                if (!selected) {
+                    const movesHere = getValidKureMoves(board, r, c);
+                    if (!movesHere.length) {
+                        playTone('error');
+                        showToast('Bu taşın geçerli hamlesi yok');
+                        return;
+                    }
+                    selected = { r, c };
+                    validMoves = movesHere;
+                    playTone('select');
+                    renderKureBoard();
+                    return;
+                }
+
+                if (isLockingSphere(board, r, c, currentTurn)) {
+                    selected = { r, c };
+                    validMoves = getValidKureMoves(board, r, c);
+                    playTone('capture');
+                    showToast('Kilitleyici küre seçildi!');
+                    renderKureBoard();
+                    return;
+                }
+
+                playTone('error');
+                showToast('Seçili taşı kullanmalısın (veya kilitleyici küreye dokunmalısın)');
+            }
+        }
+
+        async function executeKureMove(fr, fc, tr, tc, pushOnline) {
+            isAnimating = true;
+            const p = board[fr][fc];
+            board[tr][tc] = { color: p.color }; board[fr][fc] = null;
+            selected = null; validMoves = []; playTone('move'); renderKureBoard();
+            const caps = getKureCaptures(board, tr, tc, p.color);
+            if (caps.length > 0) {
+                await new Promise(res => setTimeout(res, 220));
+                caps.forEach(pos => { board[pos.r][pos.c] = null; });
+                captured[p.color] += caps.length;
+                playTone('capture'); showToast(`${getPlayerLabel(p.color)} ${caps.length} taş aldı!`);
+            }
+            isAnimating = false;
+            if (captured[p.color] >= KURE_TARGET) {
+                gameOver = true; updateHUD(); renderKureBoard();
+                if (pushOnline && gameMode === 'online') await syncRoomState(currentTurn, p.color);
+                showWinModal(p.color); return;
+            }
+            const nextColor = currentTurn === PURPLE ? ORANGE : PURPLE;
+            if (!hasAnyKureMoveForColor(board, nextColor)) {
+                if (!hasAnyKureMoveForColor(board, currentTurn)) {
+                    gameOver = true;
+                    const winner = captured.purple > captured.orange ? PURPLE : captured.orange > captured.purple ? ORANGE : 'draw';
+                    updateHUD(); renderKureBoard();
+                    if (pushOnline && gameMode === 'online') await syncRoomState(currentTurn, winner);
+                    showWinModal(winner);
+                    return;
+                }
+                showToast(`${getPlayerLabel(nextColor)} için hamle yok, sıra ${getPlayerLabel(currentTurn)} oyuncusunda!`);
+            } else {
+                currentTurn = nextColor;
+            }
+            updateHUD(); renderKureBoard();
+            if (pushOnline && gameMode === 'online') await syncRoomState(currentTurn, null);
+            if (gameMode === 'ai' && currentTurn === ORANGE && !gameOver) { aiThinkingEl.classList.remove('hidden'); setTimeout(makeKureAIMove, 450); }
+        }
+
+        function makeKureAIMove() {
+            aiThinkingEl.classList.add('hidden');
+            if (gameOver || activeGame !== 'kure' || currentTurn !== ORANGE) return;
+            const moves = [];
+            for (let r = 0; r < KURE_SIZE; r++) for (let c = 0; c < KURE_SIZE; c++) {
+                if (board[r][c]?.color === ORANGE) {
+                    getValidKureMoves(board, r, c).forEach(m => {
+                        const sim = board.map(row => row.map(cell => cell ? { ...cell } : null));
+                        sim[m.r][m.c] = { color: ORANGE }; sim[r][c] = null;
+                        moves.push({ fr: r, fc: c, tr: m.r, tc: m.c, caps: getKureCaptures(sim, m.r, m.c, ORANGE).length });
+                    });
+                }
+            }
+            if (!moves.length) {
+                currentTurn = PURPLE;
+                updateHUD(); renderKureBoard();
+                return;
+            }
+            moves.sort((a, b) => b.caps - a.caps);
+            const best = moves.filter(m => m.caps === moves[0].caps);
+            const ch = best[Math.floor(Math.random() * best.length)];
+            executeKureMove(ch.fr, ch.fc, ch.tr, ch.tc, false);
+        }
+
+        /* =========================================================
+           3. SURAKARTA: STANDART HAREKET & KÖŞE HALKASI YAKALAMA
+           ========================================================= */
+        const SURA_PAD = 120;
+        const SURA_GAP = 72;
+
+        function suraPx(c) { return SURA_PAD + c * SURA_GAP; }
+        function suraPy(r) { return SURA_PAD + r * SURA_GAP; }
+
+        const SURA_LOOPS = [
+            { id: 'tl-1', cx: suraPx(0), cy: suraPy(0), rad: SURA_GAP, color: '#0284c7' },
+            { id: 'tl-2', cx: suraPx(0), cy: suraPy(0), rad: SURA_GAP * 2, color: '#7c3aed' },
+            { id: 'tr-1', cx: suraPx(5), cy: suraPy(0), rad: SURA_GAP, color: '#0284c7' },
+            { id: 'tr-2', cx: suraPx(5), cy: suraPy(0), rad: SURA_GAP * 2, color: '#7c3aed' },
+            { id: 'bl-1', cx: suraPx(0), cy: suraPy(5), rad: SURA_GAP, color: '#0284c7' },
+            { id: 'bl-2', cx: suraPx(0), cy: suraPy(5), rad: SURA_GAP * 2, color: '#7c3aed' },
+            { id: 'br-1', cx: suraPx(5), cy: suraPy(5), rad: SURA_GAP, color: '#0284c7' },
+            { id: 'br-2', cx: suraPx(5), cy: suraPy(5), rad: SURA_GAP * 2, color: '#7c3aed' }
+        ];
+
+        function createInitialSurakartaBoard() {
+            const b = Array.from({ length: SURA_SIZE }, () => Array(SURA_SIZE).fill(null));
+            for (let c = 0; c < SURA_SIZE; c++) {
+                b[0][c] = { color: ORANGE }; b[1][c] = { color: ORANGE };
+                b[4][c] = { color: PURPLE }; b[5][c] = { color: PURPLE };
+            }
+            return b;
+        }
+        function inSura(r, c) { return r >= 0 && r < SURA_SIZE && c >= 0 && c < SURA_SIZE; }
+
+        function detectCornerLoopId(prevR, prevC, nextR, nextC) {
+            if (prevC === 0 && (prevR === 1 || prevR === 2) && nextR === 0 && nextC === prevR) return `tl-${prevR}`;
+            if (prevR === 0 && (prevC === 1 || prevC === 2) && nextC === 0 && nextR === prevC) return `tl-${prevC}`;
+            if (prevC === 5 && (prevR === 1 || prevR === 2) && nextR === 0 && nextC === 5 - prevR) return `tr-${prevR}`;
+            if (prevR === 0 && (prevC === 3 || prevC === 4) && nextC === 5 && nextR === 5 - prevC) return `tr-${5 - prevC}`;
+            if (prevC === 0 && (prevR === 3 || prevR === 4) && nextR === 5 && nextC === 5 - prevR) return `bl-${5 - prevR}`;
+            if (prevR === 5 && (prevC === 1 || prevC === 2) && nextC === 0 && nextR === 5 - prevC) return `bl-${prevC}`;
+            if (prevC === 5 && (prevR === 3 || prevR === 4) && nextR === 5 && nextC === 5 - prevR) return `br-${5 - prevR}`;
+            if (prevR === 5 && (prevC === 3 || prevC === 4) && nextC === 5 && nextR === 5 - prevC) return `br-${5 - prevC}`;
+            return null;
+        }
+
+        function suraTransition(r, c, dr, dc) {
+            const nr = r + dr, nc = c + dc;
+            if (inSura(nr, nc)) return { r: nr, c: nc, dr, dc, loop: false };
+            if (r === 1 && c === 0 && dc === -1) return { r: 0, c: 1, dr: 1, dc: 0, loop: true };
+            if (r === 0 && c === 1 && dr === -1) return { r: 1, c: 0, dr: 0, dc: 1, loop: true };
+            if (r === 2 && c === 0 && dc === -1) return { r: 0, c: 2, dr: 1, dc: 0, loop: true };
+            if (r === 0 && c === 2 && dr === -1) return { r: 2, c: 0, dr: 0, dc: 1, loop: true };
+            if (r === 1 && c === 5 && dc === 1) return { r: 0, c: 4, dr: 1, dc: 0, loop: true };
+            if (r === 0 && c === 4 && dr === -1) return { r: 1, c: 5, dr: 0, dc: -1, loop: true };
+            if (r === 2 && c === 5 && dc === 1) return { r: 0, c: 3, dr: 1, dc: 0, loop: true };
+            if (r === 0 && c === 3 && dr === -1) return { r: 2, c: 5, dr: 0, dc: -1, loop: true };
+            if (r === 4 && c === 0 && dc === -1) return { r: 5, c: 1, dr: -1, dc: 0, loop: true };
+            if (r === 5 && c === 1 && dr === 1) return { r: 4, c: 0, dr: 0, dc: 1, loop: true };
+            if (r === 3 && c === 0 && dc === -1) return { r: 5, c: 2, dr: -1, dc: 0, loop: true };
+            if (r === 5 && c === 2 && dr === 1) return { r: 3, c: 0, dr: 0, dc: 1, loop: true };
+            if (r === 4 && c === 5 && dc === 1) return { r: 5, c: 4, dr: -1, dc: 0, loop: true };
+            if (r === 5 && c === 4 && dr === 1) return { r: 4, c: 5, dr: 0, dc: -1, loop: true };
+            if (r === 3 && c === 5 && dc === 1) return { r: 5, c: 3, dr: -1, dc: 0, loop: true };
+            if (r === 5 && c === 3 && dr === 1) return { r: 3, c: 5, dr: 0, dc: -1, loop: true };
+            return null;
+        }
+
+        function getValidSurakartaMoves(b, fr, fc) {
+            const p = b[fr]?.[fc];
+            if (!p) return [];
+            const enemy = p.color === PURPLE ? ORANGE : PURPLE;
+            const movesByDest = new Map();
+
+            for (const [dr, dc] of ALL_DIRS) {
+                const nr = fr + dr, nc = fc + dc;
+                if (inSura(nr, nc) && !b[nr][nc]) {
+                    movesByDest.set(`${nr},${nc}`, {
+                        r: nr, c: nc, isCapture: false, loopsUsed: [],
+                        path: [{ r: fr, c: fc }, { r: nr, c: nc }]
+                    });
+                }
+            }
+
+            function dfsCapture(cr, cc, dr, dc, hasLooped, visitedEdges, loopsUsed, pathPts, depth) {
+                if (depth > 96) return;
+                const next = suraTransition(cr, cc, dr, dc);
+                if (!next) return;
+
+                const edgeKey = `${cr},${cc}->${next.r},${next.c}:${next.loop ? 'L' : 'S'}`;
+                if (visitedEdges.has(edgeKey)) return;
+
+                const loopId = next.loop ? detectCornerLoopId(cr, cc, next.r, next.c) : null;
+                const nextLooped = hasLooped || Boolean(next.loop);
+                const nextLoops = loopId && !loopsUsed.includes(loopId) ? [...loopsUsed, loopId] : [...loopsUsed];
+                const nextPath = [...pathPts, { r: next.r, c: next.c, loop: next.loop, loopId }];
+
+                const occ = b[next.r]?.[next.c];
+                if (occ) {
+                    if (occ.color === p.color) return;
+                    if (nextLooped && occ.color === enemy) {
+                        const key = `${next.r},${next.c}`;
+                        const existing = movesByDest.get(key);
+                        if (!existing || !existing.isCapture) {
+                            movesByDest.set(key, {
+                                r: next.r, c: next.c, isCapture: true, loopsUsed: nextLoops, path: nextPath
+                            });
+                        }
+                    }
+                    return;
+                }
+
+                const nextVisited = new Set(visitedEdges);
+                nextVisited.add(edgeKey);
+                dfsCapture(next.r, next.c, next.dr, next.dc, nextLooped, nextVisited, nextLoops, nextPath, depth + 1);
+
+                if (next.loop) {
+                    for (const [tdr, tdc] of ORTHO_DIRS) {
+                        if (tdr === next.dr && tdc === next.dc) continue;
+                        if (tdr === -next.dr && tdc === -next.dc) continue;
+                        dfsCapture(next.r, next.c, tdr, tdc, true, nextVisited, nextLoops, nextPath, depth + 1);
+                    }
+                }
+            }
+
+            for (const [sdr, sdc] of ORTHO_DIRS) {
+                dfsCapture(fr, fc, sdr, sdc, false, new Set(), [], [{ r: fr, c: fc }], 0);
+            }
+
+            return Array.from(movesByDest.values());
+        }
+
+        function renderSurakartaBoard() {
+            let svg = `<rect x="0" y="0" width="600" height="600" rx="32" fill="transparent"/>`;
+
+            SURA_LOOPS.forEach(lp => {
+                const isArcRunning = Boolean(activeArcAnim && activeArcAnim.loopId === lp.id);
+                svg += `<circle cx="${lp.cx}" cy="${lp.cy}" r="${lp.rad}" fill="none" stroke="${lp.color}" stroke-width="3.5" opacity="0.7" class="pointer-events-none"/>`;
+                if (isArcRunning) {
+                    svg += `<circle cx="${lp.cx}" cy="${lp.cy}" r="${lp.rad}" class="sura-arc-travel pointer-events-none"/>`;
+                }
+            });
+
+            for (let i = 0; i < SURA_SIZE; i++) {
+                const col = (i === 1 || i === 4) ? '#0284c7' : (i === 2 || i === 3) ? '#7c3aed' : '#64748b';
+                svg += `<line x1="${suraPx(0)}" y1="${suraPy(i)}" x2="${suraPx(5)}" y2="${suraPy(i)}" stroke="${col}" stroke-width="3"/>`;
+                svg += `<line x1="${suraPx(i)}" y1="${suraPy(0)}" x2="${suraPx(i)}" y2="${suraPy(5)}" stroke="${col}" stroke-width="3"/>`;
+            }
+
+            const tracePts = (activeArcAnim && activeArcAnim.path?.length > 1) ? activeArcAnim.path : lastLoopHighlight;
+            if (tracePts && tracePts.length > 1) {
+                let d = `M ${suraPx(tracePts[0].c)} ${suraPy(tracePts[0].r)}`;
+                for (let i = 1; i < tracePts.length; i++) d += ` L ${suraPx(tracePts[i].c)} ${suraPy(tracePts[i].r)}`;
+                svg += `<path d="${d}" fill="none" stroke="#ef4444" stroke-width="5.5" class="loop-trace pointer-events-none"/>`;
+            }
+
+            const mMap = new Map(validMoves.map(m => [`${m.r},${m.c}`, m]));
+
+            for (let r = 0; r < SURA_SIZE; r++) for (let c = 0; c < SURA_SIZE; c++) {
+                const cx = suraPx(c), cy = suraPy(r), p = board[r]?.[c], mv = mMap.get(`${r},${c}`);
+                const isSel = selected && selected.r === r && selected.c === c;
+
+                svg += `<circle cx="${cx}" cy="${cy}" r="18" fill="transparent" class="cursor-pointer" data-sr="${r}" data-sc="${c}"/>`;
+
+                if (p) {
+                    const fillCol = p.color === PURPLE ? '#7e22ce' : '#ea580c';
+                    const isTargetEnemy = Boolean(mv && mv.isCapture);
+                    const strokeCol = isSel ? '#0f172a' : isTargetEnemy ? '#ef4444' : '#ffffff';
+                    const strokeW = (isSel || isTargetEnemy) ? 4 : 3;
+                    svg += `<g class="pointer-events-none"><circle cx="${cx}" cy="${cy}" r="19" fill="${fillCol}" stroke="${strokeCol}" stroke-width="${strokeW}"/><circle cx="${cx - 5}" cy="${cy - 5}" r="3.5" fill="rgba(255,255,255,0.45)"/></g>`;
+                } else {
+                    const dotR = mv ? 8 : 5;
+                    const dotFill = mv ? '#facc15' : '#475569';
+                    svg += `<circle cx="${cx}" cy="${cy}" r="${dotR}" fill="${dotFill}" class="pointer-events-none"/>`;
+                }
+            }
+
+            suraSvg.innerHTML = svg;
+
+            suraSvg.querySelectorAll('[data-sr]').forEach(el => {
+                el.addEventListener('click', () => handleSurakartaClick(parseInt(el.dataset.sr, 10), parseInt(el.dataset.sc, 10)));
+            });
+        }
+
+        async function handleSurakartaClick(r, c) {
+            if (!canInteractNow()) return;
+            const p = board[r]?.[c];
+            if (p && p.color === currentTurn) {
+                selected = { r, c };
+                validMoves = getValidSurakartaMoves(board, r, c);
+                const capCount = validMoves.filter(m => m.isCapture).length;
+                if (suraChainHint) {
+                    suraChainHint.textContent = capCount > 0
+                        ? `Komşu boş kareye git veya kırmızı çerçeveli ${capCount} rakip taştan birini al`
+                        : 'Komşu boş kareye basarak hareket et';
+                }
+                playTone('select');
+                renderSurakartaBoard();
+                return;
+            }
+            if (selected) {
+                const mv = validMoves.find(m => m.r === r && m.c === c);
+                if (!mv) { playTone('error'); return; }
+                const firstLoop = mv.loopsUsed?.[0] || null;
+                await executeSurakartaMove(selected.r, selected.c, r, c, mv.isCapture, true, mv.path || [], firstLoop);
+            }
+        }
+
+        async function executeSurakartaMove(fr, fc, tr, tc, isCapture, pushOnline, path = [], loopId = null) {
+            isAnimating = true;
+            const p = board[fr][fc];
+
+            if (isCapture && path.length > 1) {
+                lastLoopHighlight = path;
+                activeArcAnim = { loopId: loopId || path.find(pt => pt.loopId)?.loopId || null, path };
+                renderSurakartaBoard();
+                await new Promise(res => setTimeout(res, 820));
+                activeArcAnim = null;
+            }
+
+            board[tr][tc] = { color: p.color };
+            board[fr][fc] = null;
+
+            selected = null;
+            validMoves = [];
+            if (suraChainHint) suraChainHint.textContent = 'Taş seç → Komşu boş kareye git veya halkadan dönüp rakip al';
+
+            if (isCapture) {
+                captured[p.color]++;
+                playTone('capture');
+                showToast('Halkadan dönüp rakip taş alındı! 🌀');
+            } else {
+                playTone('move');
+            }
+
+            isAnimating = false;
+            if (captured[p.color] >= SURA_TARGET) {
+                gameOver = true; updateHUD(); renderSurakartaBoard();
+                if (pushOnline && gameMode === 'online') await syncRoomState(currentTurn, p.color);
+                showWinModal(p.color); return;
+            }
+            currentTurn = currentTurn === PURPLE ? ORANGE : PURPLE;
+            updateHUD(); renderSurakartaBoard();
+            if (pushOnline && gameMode === 'online') await syncRoomState(currentTurn, null);
+            if (gameMode === 'ai' && currentTurn === ORANGE && !gameOver) {
+                aiThinkingEl.classList.remove('hidden'); setTimeout(makeSurakartaAIMove, 500);
+            }
+        }
+
+        function makeSurakartaAIMove() {
+            aiThinkingEl.classList.add('hidden');
+            if (gameOver || activeGame !== 'surakarta' || currentTurn !== ORANGE) return;
+            const moves = [];
+            for (let r = 0; r < SURA_SIZE; r++) for (let c = 0; c < SURA_SIZE; c++) {
+                if (board[r][c]?.color === ORANGE) {
+                    getValidSurakartaMoves(board, r, c).forEach(m => moves.push({
+                        fr: r, fc: c, tr: m.r, tc: m.c,
+                        cap: m.isCapture, path: m.path || [],
+                        loopId: m.loopsUsed?.[0] || null
+                    }));
+                }
+            }
+            if (!moves.length) return;
+            const caps = moves.filter(m => m.cap);
+            const pool = caps.length > 0 ? caps : moves;
+            const ch = pool[Math.floor(Math.random() * pool.length)];
+            executeSurakartaMove(ch.fr, ch.fc, ch.tr, ch.tc, ch.cap, false, ch.path, ch.loopId);
+        }
+
+        /* =========================================================
+           4. MANGALA (TÜRK MANGALI - 2x6 KUYU & HAZİNE)
+           ========================================================= */
+        let mangalaState = createInitialMangalaState();
+
+        function createInitialMangalaState() {
+            return {
+                pits: {
+                    purple: Array(MANGALA_PITS).fill(4),
+                    orange: Array(MANGALA_PITS).fill(4)
+                },
+                hazine: {
+                    purple: 0,
+                    orange: 0
+                }
+            };
+        }
+
+        function cloneMangalaState(src = mangalaState) {
+            return {
+                pits: {
+                    purple: [...(src.pits?.purple || Array(MANGALA_PITS).fill(0))],
+                    orange: [...(src.pits?.orange || Array(MANGALA_PITS).fill(0))]
+                },
+                hazine: {
+                    purple: src.hazine?.purple ?? 0,
+                    orange: src.hazine?.orange ?? 0
+                }
+            };
+        }
+
+        function getMangalaOpponent(color) {
+            return color === PURPLE ? ORANGE : PURPLE;
+        }
+
+        function checkAndFinishMangalaIfNeeded(st) {
+            const pEmpty = st.pits.purple.every(v => v === 0);
+            const oEmpty = st.pits.orange.every(v => v === 0);
+            if (!pEmpty && !oEmpty) {
+                if (st.hazine.purple >= MANGALA_WIN_THRESHOLD) {
+                    return { ended: true, winner: PURPLE, sweptStones: 0, sweptBy: null };
+                }
+                if (st.hazine.orange >= MANGALA_WIN_THRESHOLD) {
+                    return { ended: true, winner: ORANGE, sweptStones: 0, sweptBy: null };
+                }
+                return { ended: false, winner: null, sweptStones: 0, sweptBy: null };
+            }
+
+            let sweptStones = 0;
+            let sweptBy = null;
+            if (pEmpty && !oEmpty) {
+                sweptStones = st.pits.orange.reduce((a, b) => a + b, 0);
+                st.pits.orange = Array(MANGALA_PITS).fill(0);
+                st.hazine.purple += sweptStones;
+                sweptBy = PURPLE;
+            } else if (oEmpty && !pEmpty) {
+                sweptStones = st.pits.purple.reduce((a, b) => a + b, 0);
+                st.pits.purple = Array(MANGALA_PITS).fill(0);
+                st.hazine.orange += sweptStones;
+                sweptBy = ORANGE;
+            }
+
+            let winner = 'draw';
+            if (st.hazine.purple > st.hazine.orange) winner = PURPLE;
+            else if (st.hazine.orange > st.hazine.purple) winner = ORANGE;
+
+            return { ended: true, winner, sweptStones, sweptBy };
+        }
+
+        function simulateMangalaTurn(baseState, actor, pitIndex) {
+            const st = cloneMangalaState(baseState);
+            const opp = getMangalaOpponent(actor);
+            const stones = st.pits[actor][pitIndex] || 0;
+            if (stones <= 0) return null;
+
+            st.pits[actor][pitIndex] = 0;
+
+            let side = actor;
+            let idx = pitIndex;
+            let remaining = stones;
+            let lastLanding = { side: actor, pit: pitIndex, inHazine: false };
+
+            if (stones === 1) {
+                remaining = 1;
+                if (pitIndex + 1 < MANGALA_PITS) {
+                    side = actor;
+                    idx = pitIndex + 1;
+                    st.pits[side][idx] += 1;
+                    remaining = 0;
+                    lastLanding = { side, pit: idx, inHazine: false };
+                } else {
+                    st.hazine[actor] += 1;
+                    remaining = 0;
+                    lastLanding = { side: actor, pit: null, inHazine: true };
+                    side = opp;
+                    idx = -1;
+                }
+            } else {
+                st.pits[actor][pitIndex] += 1;
+                remaining -= 1;
+                lastLanding = { side: actor, pit: pitIndex, inHazine: false };
+            }
+
+            while (remaining > 0) {
+                if (side === actor) {
+                    if (idx + 1 < MANGALA_PITS) {
+                        idx += 1;
+                        st.pits[actor][idx] += 1;
+                        remaining -= 1;
+                        lastLanding = { side: actor, pit: idx, inHazine: false };
+                    } else {
+                        st.hazine[actor] += 1;
+                        remaining -= 1;
+                        lastLanding = { side: actor, pit: null, inHazine: true };
+                        if (remaining > 0) {
+                            side = opp;
+                            idx = -1;
+                        }
+                    }
+                } else {
+                    if (idx + 1 < MANGALA_PITS) {
+                        idx += 1;
+                        st.pits[opp][idx] += 1;
+                        remaining -= 1;
+                        lastLanding = { side: opp, pit: idx, inHazine: false };
+                    } else {
+                        side = actor;
+                        idx = -1;
+                    }
+                }
+            }
+
+            let bonusTurn = false;
+            let capturedCount = 0;
+            let toastMsg = null;
+
+            if (lastLanding.inHazine) {
+                bonusTurn = true;
+                toastMsg = `${getPlayerLabel(actor)} taşını hazineye bıraktı, tekrar oynuyor!`;
+            } else if (lastLanding.side === opp && st.pits[opp][lastLanding.pit] % 2 === 0 && st.pits[opp][lastLanding.pit] > 0) {
+                capturedCount = st.pits[opp][lastLanding.pit];
+                st.pits[opp][lastLanding.pit] = 0;
+                st.hazine[actor] += capturedCount;
+                toastMsg = `${getPlayerLabel(actor)} rakip kuyudan ${capturedCount} taş aldı!`;
+            } else if (lastLanding.side === actor && st.pits[actor][lastLanding.pit] === 1) {
+                const oppPitIdx = (MANGALA_PITS - 1) - lastLanding.pit;
+                const oppStones = st.pits[opp][oppPitIdx] || 0;
+                if (oppStones > 0) {
+                    const ownStone = st.pits[actor][lastLanding.pit];
+                    st.pits[actor][lastLanding.pit] = 0;
+                    st.pits[opp][oppPitIdx] = 0;
+                    capturedCount = ownStone + oppStones;
+                    st.hazine[actor] += capturedCount;
+                    toastMsg = `${getPlayerLabel(actor)} karşılıklı ${capturedCount} taş topladı!`;
+                }
+            }
+
+            const endCheck = checkAndFinishMangalaIfNeeded(st);
+            let nextTurn = bonusTurn ? actor : opp;
+            if (!endCheck.ended && st.pits[nextTurn].every(v => v === 0)) {
+                nextTurn = getNextTurnColor(nextTurn);
+            }
+
+            return {
+                state: st,
+                bonusTurn: !endCheck.ended && bonusTurn,
+                capturedCount,
+                toastMsg,
+                endCheck,
+                nextTurn
+            };
+        }
+
+        function renderMangalaHazineDots(container, count, colorClass) {
+            if (!container) return;
+            const shown = Math.min(count, 24);
+            container.innerHTML = '';
+            for (let i = 0; i < shown; i++) {
+                const d = document.createElement('span');
+                d.className = `w-2 h-2 rounded-full ${colorClass} inline-block`;
+                container.appendChild(d);
+            }
+        }
+
+        function renderMangalaBoard() {
+            const pPits = mangalaState.pits.purple || Array(MANGALA_PITS).fill(0);
+            const oPits = mangalaState.pits.orange || Array(MANGALA_PITS).fill(0);
+            mangalaHazinePurpleEl.textContent = String(mangalaState.hazine.purple ?? 0);
+            mangalaHazineOrangeEl.textContent = String(mangalaState.hazine.orange ?? 0);
+            renderMangalaHazineDots(mangalaHazineDotsPurpleEl, mangalaState.hazine.purple ?? 0, 'sphere-purple');
+            renderMangalaHazineDots(mangalaHazineDotsOrangeEl, mangalaState.hazine.orange ?? 0, 'sphere-orange');
+
+            const interactive = canInteractNow();
+
+            mangalaRowOrangeEl.innerHTML = '';
+            for (let visualCol = 0; visualCol < MANGALA_PITS; visualCol++) {
+                const pitIdx = (MANGALA_PITS - 1) - visualCol;
+                const stones = oPits[pitIdx];
+                const playable = interactive && currentTurn === ORANGE && stones > 0;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.disabled = !playable;
+                btn.className = `rounded-2xl p-2 flex flex-col items-center justify-between min-h-[76px] sm:min-h-[84px] border-2 transition ${
+                    playable
+                        ? 'bg-amber-900/80 hover:bg-amber-800 border-amber-300 cursor-pointer active:scale-95'
+                        : 'bg-slate-900/55 border-white/15 cursor-default opacity-90'
+                }`;
+                btn.innerHTML = `
+                    <span class="text-[10px] font-bold text-orange-200/80">#${pitIdx + 1}</span>
+                    <div class="flex flex-wrap justify-center gap-0.5 max-w-[44px] my-0.5">
+                        ${Array.from({ length: Math.min(stones, 9) }).map(() => `<span class="w-2 h-2 rounded-full sphere-orange inline-block"></span>`).join('')}
+                    </div>
+                    <span class="text-base sm:text-lg font-black text-white">${stones}</span>
+                `;
+                if (playable) btn.addEventListener('click', () => handleMangalaPitClick(ORANGE, pitIdx));
+                mangalaRowOrangeEl.appendChild(btn);
+            }
+
+            mangalaRowPurpleEl.innerHTML = '';
+            for (let pitIdx = 0; pitIdx < MANGALA_PITS; pitIdx++) {
+                const stones = pPits[pitIdx];
+                const playable = interactive && currentTurn === PURPLE && stones > 0;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.disabled = !playable;
+                btn.className = `rounded-2xl p-2 flex flex-col items-center justify-between min-h-[76px] sm:min-h-[84px] border-2 transition ${
+                    playable
+                        ? 'bg-purple-900/80 hover:bg-purple-800 border-purple-300 cursor-pointer active:scale-95'
+                        : 'bg-slate-900/55 border-white/15 cursor-default opacity-90'
+                }`;
+                btn.innerHTML = `
+                    <span class="text-base sm:text-lg font-black text-white">${stones}</span>
+                    <div class="flex flex-wrap justify-center gap-0.5 max-w-[44px] my-0.5">
+                        ${Array.from({ length: Math.min(stones, 9) }).map(() => `<span class="w-2 h-2 rounded-full sphere-purple inline-block"></span>`).join('')}
+                    </div>
+                    <span class="text-[10px] font-bold text-purple-200/80">#${pitIdx + 1}</span>
+                `;
+                if (playable) btn.addEventListener('click', () => handleMangalaPitClick(PURPLE, pitIdx));
+                mangalaRowPurpleEl.appendChild(btn);
+            }
+
+            if (mangalaHint) {
+                mangalaHint.textContent = interactive
+                    ? `${getPlayerLabel(currentTurn)} sırası: Kendi kuyularından taş dağıt`
+                    : 'Sıra bekleniyor...';
+            }
+        }
+
+        async function handleMangalaPitClick(color, pitIdx) {
+            if (!canInteractNow() || color !== currentTurn) return;
+            await executeMangalaMove(color, pitIdx, true);
+        }
+
+        async function executeMangalaMove(color, pitIdx, pushOnline) {
+            const outcome = simulateMangalaTurn(mangalaState, color, pitIdx);
+            if (!outcome) { playTone('error'); return; }
+
+            isAnimating = true;
+            mangalaState = outcome.state;
+            captured = { purple: mangalaState.hazine.purple, orange: mangalaState.hazine.orange };
+            playTone(outcome.capturedCount > 0 ? 'capture' : 'move');
+            if (outcome.toastMsg) showToast(outcome.toastMsg);
+
+            if (outcome.endCheck.ended) {
+                gameOver = true;
+                isAnimating = false;
+                updateHUD();
+                renderMangalaBoard();
+                if (pushOnline && gameMode === 'online') await syncRoomState(currentTurn, outcome.endCheck.winner);
+                showWinModal(outcome.endCheck.winner);
+                return;
+            }
+
+            currentTurn = outcome.nextTurn;
+            isAnimating = false;
+            updateHUD();
+            renderMangalaBoard();
+            if (pushOnline && gameMode === 'online') await syncRoomState(currentTurn, null);
+            if (gameMode === 'ai' && currentTurn === ORANGE && !gameOver) {
+                aiThinkingEl.classList.remove('hidden');
+                setTimeout(makeMangalaAIMove, 450);
+            }
+        }
+
+        function makeMangalaAIMove() {
+            aiThinkingEl.classList.add('hidden');
+            if (gameOver || activeGame !== 'mangala' || currentTurn !== ORANGE) return;
+            const candidates = [];
+            for (let i = 0; i < MANGALA_PITS; i++) {
+                if ((mangalaState.pits.orange[i] || 0) > 0) {
+                    const sim = simulateMangalaTurn(mangalaState, ORANGE, i);
+                    if (sim) {
+                        const score =
+                            (sim.state.hazine.orange - mangalaState.hazine.orange) * 14 +
+                            sim.capturedCount * 10 +
+                            (sim.bonusTurn ? 18 : 0) +
+                            (sim.endCheck.ended && sim.endCheck.winner === ORANGE ? 200 : 0);
+                        candidates.push({ pitIdx: i, score });
+                    }
+                }
+            }
+            if (!candidates.length) return;
+            candidates.sort((a, b) => b.score - a.score);
+            const top = candidates.filter(c => c.score === candidates[0].score);
+            const ch = top[Math.floor(Math.random() * top.length)];
+            executeMangalaMove(ORANGE, ch.pitIdx, false);
+        }
+
+        /* =========================================================
+           5. KIZMA BİRADER (LUDO - 4 KİŞİLİK)
+           ========================================================= */
+        const LUDO_TRACK_LEN = 28;
+        const LUDO_COORDS = [
+            [40,180],[85,180],[130,180],[175,180],[175,135],[175,90],[175,45],
+            [225,45],[275,45],[275,90],[275,135],[275,180],[320,180],[365,180],
+            [410,225],[365,270],[320,270],[275,270],[275,315],[275,360],[275,405],
+            [225,405],[175,405],[175,360],[175,315],[175,270],[130,270],[85,270]
+        ];
+        const LUDO_START = { purple: 0, orange: 14, green: 7, blue: 21 };
+        const LUDO_HEX = { purple: '#7e22ce', orange: '#ea580c', green: '#16a34a', blue: '#2563eb' };
+        let ludoState = createInitialLudoState();
+
+        function createInitialLudoState() {
+            return {
+                purple: [-1,-1,-1,-1],
+                orange: [-1,-1,-1,-1],
+                green: [-1,-1,-1,-1],
+                blue: [-1,-1,-1,-1],
+                dice: null,
+                rolled: false
+            };
+        }
+        function ludoFinished(color) { return (ludoState[color] || []).filter(p => p >= 32).length; }
+        function ludoTrackToXY(color, pos, idx) {
+            if (pos === -1) {
+                const homes = {
+                    purple: [55, 55],
+                    green: [335, 55],
+                    orange: [335, 335],
+                    blue: [55, 335]
+                };
+                const [hx, hy] = homes[color] || [55, 55];
+                return [hx + (idx % 2) * 45, hy + Math.floor(idx / 2) * 45];
+            }
+            if (pos >= 32) return [225, 225];
+            if (pos >= 28) {
+                const step = pos - 27;
+                if (color === PURPLE) return [85 + step * 35, 225];
+                if (color === ORANGE) return [365 - step * 35, 225];
+                if (color === GREEN) return [225, 85 + step * 35];
+                return [225, 365 - step * 35];
+            }
+            const startIdx = LUDO_START[color] ?? 0;
+            return LUDO_COORDS[(startIdx + pos) % LUDO_TRACK_LEN];
+        }
+        function canMoveLudoPawn(color, pos, dice) {
+            return Boolean(dice && pos < 32 && (pos === -1 ? dice === 6 : pos + dice <= 32));
+        }
+        function renderLudoBoard() {
+            let svg = `<rect x="0" y="0" width="450" height="450" rx="28" fill="#f8fafc"/>`;
+            svg += `<rect x="20" y="20" width="115" height="115" rx="20" fill="#f3e8ff" stroke="#9333ea" stroke-width="3"/>`;
+            svg += `<rect x="315" y="20" width="115" height="115" rx="20" fill="#dcfce7" stroke="#16a34a" stroke-width="3"/>`;
+            svg += `<rect x="20" y="315" width="115" height="115" rx="20" fill="#dbeafe" stroke="#2563eb" stroke-width="3"/>`;
+            svg += `<rect x="315" y="315" width="115" height="115" rx="20" fill="#ffedd5" stroke="#ea580c" stroke-width="3"/>`;
+            svg += `<circle cx="225" cy="225" r="34" fill="#fef3c7" stroke="#f59e0b" stroke-width="4"/><text x="225" y="232" text-anchor="middle" font-size="22">🏆</text>`;
+
+            LUDO_COORDS.forEach(([x, y], i) => {
+                const fill = i === 0 ? '#d8b4fe' : i === 7 ? '#bbf7d0' : i === 14 ? '#fed7aa' : i === 21 ? '#bfdbfe' : '#e2e8f0';
+                svg += `<circle cx="${x}" cy="${y}" r="16" fill="${fill}" stroke="#94a3b8" stroke-width="2"/>`;
+            });
+
+            LUDO_PLAYERS.forEach(color => {
+                (ludoState[color] || []).forEach((pos, idx) => {
+                    const [x, y] = ludoTrackToXY(color, pos, idx);
+                    const canMove = color === currentTurn && ludoState.rolled && canMoveLudoPawn(color, pos, ludoState.dice) && canInteractNow();
+                    svg += `<circle cx="${x}" cy="${y}" r="${canMove ? 15 : 12}" fill="${LUDO_HEX[color]}" stroke="${canMove ? '#facc15' : '#ffffff'}" stroke-width="${canMove ? 4 : 2.5}" class="${canMove ? 'cursor-pointer' : ''}" data-lp="${color}" data-li="${idx}"/>`;
+                });
+            });
+
+            ludoSvg.innerHTML = svg;
+            ludoDiceDisplay.textContent = ludoState.dice ? String(ludoState.dice) : '🎲';
+            ludoStatus.textContent = ludoState.rolled ? `Zar: ${ludoState.dice} - Piyon seç` : `Sıra: ${getPlayerLabel(currentTurn)}`;
+            btnLudoRoll.disabled = ludoState.rolled || !canInteractNow();
+            btnLudoRoll.classList.toggle('opacity-50', btnLudoRoll.disabled);
+
+            ludoSvg.querySelectorAll('[data-lp]').forEach(el => {
+                el.addEventListener('click', () => {
+                    const c = el.dataset.lp;
+                    const i = parseInt(el.dataset.li, 10);
+                    if (c === currentTurn && ludoState.rolled && canInteractNow()) moveLudoPawn(c, i, true);
+                });
+            });
+        }
+        async function rollLudoDice(pushOnline = true) {
+            if (!canInteractNow() || ludoState.rolled) return;
+            ludoDiceDisplay.classList.add('rolling'); playTone('select');
+            await new Promise(r => setTimeout(r, 320));
+            ludoDiceDisplay.classList.remove('rolling');
+            const dice = Math.floor(Math.random() * 6) + 1;
+            ludoState.dice = dice; ludoState.rolled = true;
+            if (!ludoState[currentTurn].some(p => canMoveLudoPawn(currentTurn, p, dice))) {
+                showToast(`${getPlayerLabel(currentTurn)}: Zar ${dice}, hamle yok`);
+                renderLudoBoard();
+                await new Promise(r => setTimeout(r, 650));
+                ludoState.rolled = false; ludoState.dice = null;
+                currentTurn = getNextTurnColor(currentTurn);
+                updateHUD(); renderLudoBoard();
+                if (pushOnline && gameMode === 'online') await syncRoomState(currentTurn, null);
+                if (gameMode === 'ai' && currentTurn !== PURPLE && !gameOver) setTimeout(() => rollLudoDice(false), 500);
+                return;
+            }
+            renderLudoBoard();
+            if (gameMode === 'ai' && currentTurn !== PURPLE && !gameOver) {
+                const botColor = currentTurn;
+                setTimeout(() => {
+                    const idx = ludoState[botColor].findIndex(p => canMoveLudoPawn(botColor, p, dice));
+                    if (idx !== -1) moveLudoPawn(botColor, idx, false);
+                }, 450);
+            }
+        }
+        async function moveLudoPawn(color, idx, pushOnline) {
+            const dice = ludoState.dice, pos = ludoState[color][idx];
+            if (!canMoveLudoPawn(color, pos, dice)) return;
+            const nextPos = pos === -1 ? 0 : pos + dice;
+            ludoState[color][idx] = nextPos; playTone('move');
+            if (nextPos >= 0 && nextPos < LUDO_TRACK_LEN) {
+                const g = (LUDO_START[color] + nextPos) % LUDO_TRACK_LEN;
+                LUDO_PLAYERS.filter(pl => pl !== color).forEach(enemy => {
+                    (ludoState[enemy] || []).forEach((ep, ei) => {
+                        if (ep >= 0 && ep < LUDO_TRACK_LEN && (LUDO_START[enemy] + ep) % LUDO_TRACK_LEN === g) {
+                            ludoState[enemy][ei] = -1;
+                            playTone('capture');
+                            showToast(`${getPlayerLabel(enemy)} piyonu eve gönderildi! 💥`);
+                        }
+                    });
+                });
+            }
+            if (ludoFinished(color) >= 4) {
+                gameOver = true; ludoState.rolled = false; updateHUD(); renderLudoBoard();
+                if (pushOnline && gameMode === 'online') await syncRoomState(currentTurn, color);
+                showWinModal(color); return;
+            }
+            ludoState.rolled = false; ludoState.dice = null;
+            if (dice !== 6) currentTurn = getNextTurnColor(color);
+            else showToast('6 geldi, tekrar at!');
+            updateHUD(); renderLudoBoard();
+            if (pushOnline && gameMode === 'online') await syncRoomState(currentTurn, null);
+            if (gameMode === 'ai' && currentTurn !== PURPLE && !gameOver) setTimeout(() => rollLudoDice(false), 500);
+        }
+
+        /* =========================================================
+           6. SOHBET & EMOJİ
+           ========================================================= */
+        let bubbleTimers = { purple: null, orange: null, green: null, blue: null };
+        function showChatBubble(color, text) {
+            const el = document.getElementById(`chat-bubble-${color}`);
+            if (!el) return;
+            el.textContent = text;
+            el.classList.remove('hidden');
+            clearTimeout(bubbleTimers[color]);
+            bubbleTimers[color] = setTimeout(() => el.classList.add('hidden'), 4000);
+        }
+        async function sendChatMessage(text) {
+            const clean = text.trim();
+            if (!clean) return;
+            const sender = (gameMode === 'online' && LUDO_PLAYERS.includes(myOnlineColor)) ? myOnlineColor : currentTurn;
+            showChatBubble(sender, clean);
+            const payload = { sender, text: clean, ts: Date.now() };
+            if (gameMode === 'online' && activeRoomCode) {
+                if (isFirebaseActive && firebaseDb) await firebaseDb.ref(`rooms/${activeRoomCode}/lastChat`).set(payload);
+                else if (bc) bc.postMessage({ type: 'CHAT', code: activeRoomCode, payload });
+            }
+        }
+
+        /* =========================================================
+           7. ONLINE ODALAR (GERÇEK ODALAR + TEK TIKLA SİL + MAÇTA SİL)
+           ========================================================= */
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let out = ''; for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+            return out;
+        }
+        function cleanupRoomListener() {
+            if (roomListenerRef) { roomListenerRef.off(); roomListenerRef = null; }
+            waitingRoomBox.classList.add('hidden');
+        }
+        function resetOnlineRoomSession() {
+            cleanupRoomListener();
+            activeRoomCode = null;
+            myOnlineColor = null;
+            lastChatTs = 0;
+            if (hudOnlineInfo) {
+                hudOnlineInfo.classList.add('hidden');
+                hudOnlineInfo.classList.remove('flex');
+            }
+            if (hudOnlineText) {
+                hudOnlineText.textContent = 'Bağlı';
+            }
+        }
+
+        function readLocalRoomsMap() {
+            try {
+                return JSON.parse(localStorage.getItem(LOCAL_ROOMS_STORAGE_KEY) || '{}') || {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function writeLocalRoomsMap(mapObj) {
+            try {
+                localStorage.setItem(LOCAL_ROOMS_STORAGE_KEY, JSON.stringify(mapObj || {}));
+            } catch (e) {}
+        }
+
+        // Belongs to room validation & cleanup helpers: verify user-created rooms and remove legacy seeded room codes
+        function isValidRealRoom(room) {
+            if (!room || typeof room !== 'object') return false;
+            const validGames = new Set(['kure', 'surakarta', 'mangala', 'ludo']);
+            const code = String(room.code || '').trim().toUpperCase();
+            if (!/^[A-Z0-9]{6}$/.test(code) || LEGACY_SEEDED_CODES.has(code)) return false;
+            if (!validGames.has(room.gameType)) return false;
+            if (!room.hostId || typeof room.hostId !== 'string') return false;
+            return true;
+        }
+
+        async function deleteRoomByCode(code, notifyPeers = true) {
+            const normCode = String(code || '').trim().toUpperCase();
+            if (!normCode) return;
+
+            const localMap = readLocalRoomsMap();
+            if (Object.prototype.hasOwnProperty.call(localMap, normCode)) {
+                delete localMap[normCode];
+                writeLocalRoomsMap(localMap);
+            }
+
+            if (isFirebaseActive && firebaseDb) {
+                try {
+                    await firebaseDb.ref(`rooms/${normCode}`).remove();
+                } catch (e) {}
+            }
+
+            if (notifyPeers && bc) {
+                bc.postMessage({ type: 'ROOM_DELETED', code: normCode });
+            }
+        }
+
+        async function purgeLegacySeededRooms() {
+            const localMap = readLocalRoomsMap();
+            let changed = false;
+            for (const key of Object.keys(localMap)) {
+                const upper = String(key).toUpperCase();
+                if (LEGACY_SEEDED_CODES.has(upper) || !isValidRealRoom({ ...localMap[key], code: upper })) {
+                    delete localMap[key];
+                    changed = true;
+                }
+            }
+            if (changed) writeLocalRoomsMap(localMap);
+
+            if (isFirebaseActive && firebaseDb) {
+                for (const legacyCode of LEGACY_SEEDED_CODES) {
+                    try {
+                        await firebaseDb.ref(`rooms/${legacyCode}`).remove();
+                    } catch (e) {}
+                }
+            }
+        }
+
+        async function fetchRoomByCode(code) {
+            const norm = String(code || '').trim().toUpperCase();
+            if (!norm) return null;
+            const localMap = readLocalRoomsMap();
+            let room = localMap[norm] || null;
+
+            if (isFirebaseActive && firebaseDb) {
+                try {
+                    const snap = await firebaseDb.ref(`rooms/${norm}`).once('value');
+                    const cloudRoom = snap.val();
+                    if (cloudRoom) {
+                        room = (!room || (cloudRoom.updatedAt || 0) >= (room.updatedAt || 0)) ? cloudRoom : room;
+                    }
+                } catch (e) {}
+            }
+            return room;
+        }
+
+        async function persistRoomRecord(code, roomObj, broadcastChange = true) {
+            const norm = String(code || '').trim().toUpperCase();
+            if (!norm || !roomObj) return;
+            const record = { ...roomObj, code: norm, updatedAt: Date.now() };
+            const localMap = readLocalRoomsMap();
+            localMap[norm] = record;
+            writeLocalRoomsMap(localMap);
+
+            if (isFirebaseActive && firebaseDb) {
+                try {
+                    await firebaseDb.ref(`rooms/${norm}`).set(record);
+                } catch (e) {}
+            }
+            if (broadcastChange && bc) {
+                bc.postMessage({ type: 'ROOM_UPDATE', code: norm, room: record });
+            }
+        }
+
+        async function deleteRoomFromList(code) {
+            const normCode = String(code || '').trim().toUpperCase();
+            if (!normCode) return;
+            const wasCurrentRoom = activeRoomCode === normCode;
+            if (wasCurrentRoom && myOnlineColor === 'spectator') {
+                showToast('İzleyici odayı silemez');
+                return;
+            }
+            const targetRoom = await fetchRoomByCode(normCode);
+            if (targetRoom && targetRoom.hostId !== myClientId && targetRoom.guestId !== myClientId) {
+                showToast('İzleyici odayı silemez');
+                return;
+            }
+            await deleteRoomByCode(normCode, true);
+            if (wasCurrentRoom) {
+                resetOnlineRoomSession();
+                winModal.classList.add('hidden');
+                winModal.classList.remove('flex');
+                showScreen('rooms');
+            }
+            showToast(`Oda ${normCode} silindi`);
+            await refreshRoomsList();
+        }
+
+        async function deleteActiveRoom(notifyPeers = true) {
+            const targetCode = activeRoomCode;
+            if (!targetCode) {
+                showToast('Silinecek aktif oda bulunamadı');
+                return;
+            }
+            if (myOnlineColor === 'spectator') {
+                showToast('İzleyici odayı silemez');
+                return;
+            }
+            await deleteRoomByCode(targetCode, notifyPeers);
+            resetOnlineRoomSession();
+            isAnimating = false;
+            winModal.classList.add('hidden');
+            winModal.classList.remove('flex');
+            showToast(`Oda ${targetCode} silindi`);
+            showScreen('rooms');
+            await refreshRoomsList();
+        }
+
+        async function refreshRoomsList() {
+            await ensureCloudReady();
+            await purgeLegacySeededRooms();
+
+            let rawMap = {};
+            if (isFirebaseActive && firebaseDb) {
+                const snap = await firebaseDb.ref('rooms').once('value');
+                rawMap = snap.val() || {};
+                const invalidKeys = Object.entries(rawMap)
+                    .filter(([, r]) => !isValidRealRoom(r))
+                    .map(([k]) => k);
+                for (const badKey of invalidKeys) {
+                    try { await firebaseDb.ref(`rooms/${badKey}`).remove(); } catch (e) {}
+                    delete rawMap[badKey];
+                }
+            } else {
+                try { rawMap = JSON.parse(localStorage.getItem('kure_local_rooms') || '{}'); } catch (e) { rawMap = {}; }
+                const cleanLocal = {};
+                for (const [k, r] of Object.entries(rawMap)) {
+                    if (isValidRealRoom(r)) cleanLocal[k] = r;
+                }
+                rawMap = cleanLocal;
+                localStorage.setItem('kure_local_rooms', JSON.stringify(cleanLocal));
+            }
+
+            const rooms = Object.values(rawMap).filter(isValidRealRoom);
+            rooms.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+            if (!rooms.length) {
+                roomsListContainer.innerHTML = '<div class="text-center text-xs text-slate-400 py-5">Şu an açık oda yok. Yeni bir oda kur!</div>';
+                return;
+            }
+            const gTypeMap = { kure: 'Küre', surakarta: 'Surakarta', mangala: 'Mangala', ludo: 'Kızma Birader' };
+            const gBadgeMap = { kure: 'bg-sky-100 text-sky-700', surakarta: 'bg-purple-100 text-purple-700', mangala: 'bg-emerald-100 text-emerald-700', ludo: 'bg-amber-100 text-amber-700' };
+            roomsListContainer.innerHTML = rooms.map(room => {
+                const hasHost = Boolean(room.hostId);
+                const hasGuest = Boolean(room.guestId);
+                const hasOpenSlot = !hasHost || !hasGuest;
+                const isParticipant = room.hostId === myClientId || room.guestId === myClientId;
+                return `<div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${gBadgeMap[room.gameType] || 'bg-sky-100 text-sky-700'}">${gTypeMap[room.gameType] || 'Küre'}</span>
+                            <span class="text-sm font-black tracking-wider text-slate-800">${room.code}</span>
+                        </div>
+                        <div class="text-[11px] font-semibold text-slate-500 mt-0.5">${hasOpenSlot ? 'Oyuncu Bekliyor • Katılabilirsin' : '2 Oyuncu Hazır • İzlenebilir'}</div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" data-join-code="${room.code}" class="px-3.5 py-1.5 rounded-lg text-white text-xs font-extrabold ${hasOpenSlot ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-amber-500 hover:bg-amber-600'}">${hasOpenSlot ? 'Katıl' : 'İzle'}</button>
+                        ${isParticipant ? `<button type="button" data-delete-code="${room.code}" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 text-xs font-extrabold transition">Sil</button>` : ''}
+                    </div>
+                </div>`;
+            }).join('');
+            roomsListContainer.querySelectorAll('[data-join-code]').forEach(btn => {
+                btn.addEventListener('click', () => joinOnlineRoom(btn.dataset.joinCode));
+            });
+            roomsListContainer.querySelectorAll('[data-delete-code]').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    deleteRoomFromList(btn.dataset.deleteCode);
+                });
+            });
+        }
+
+        async function createOnlineRoom() {
+            btnRoomCreate.disabled = true;
+            await ensureCloudReady();
+            const code = generateRoomCode();
+            const initBoard = activeGame === 'surakarta' ? createInitialSurakartaBoard() : activeGame === 'mangala' ? createInitialMangalaState() : activeGame === 'ludo' ? createInitialLudoState() : createInitialKureBoard();
+            const roomData = {
+                code, gameType: activeGame, hostId: myClientId, guestId: null, status: 'waiting',
+                boardJson: JSON.stringify(initBoard), currentTurn: PURPLE,
+                capturedPurple: 0, capturedOrange: 0, winner: null,
+                createdAt: Date.now(), updatedAt: Date.now()
+            };
+            await persistRoomRecord(code, roomData, true);
+            activeRoomCode = code; myOnlineColor = PURPLE; gameMode = 'online';
+            const link = `${location.origin}${location.pathname}?oda=${code}`;
+            document.getElementById('waiting-room-code').textContent = code;
+            document.getElementById('waiting-room-qr').src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(link)}`;
+            waitingRoomBox.classList.remove('hidden');
+            listenToRoom(code);
+            btnRoomCreate.disabled = false;
+            refreshRoomsList();
+        }
+
+        // Belongs to joinOnlineRoom: assign an open player slot on first click and enter the match immediately; assign spectator only when both player slots are occupied
+        async function joinOnlineRoom(raw) {
+            const match = String(raw || '').toUpperCase().match(/[A-Z0-9]{6}/);
+            if (!match) { showToast('Geçerli 6 haneli kod gir'); return; }
+            const code = match[0];
+            if (LEGACY_SEEDED_CODES.has(code)) { showToast('Bu oda kaldırıldı'); return; }
+            await ensureCloudReady();
+            let room = await fetchRoomByCode(code);
+            if (!room || !isValidRealRoom(room)) { showToast('Oda bulunamadı'); return; }
+
+            let nextRoom = { ...room, code };
+            const hasHost = Boolean(nextRoom.hostId);
+            const hasGuest = Boolean(nextRoom.guestId);
+
+            if (nextRoom.hostId === myClientId) {
+                myOnlineColor = PURPLE;
+                nextRoom.status = 'playing';
+            } else if (nextRoom.guestId === myClientId) {
+                myOnlineColor = ORANGE;
+                nextRoom.status = 'playing';
+            } else if (!hasGuest) {
+                nextRoom.guestId = myClientId;
+                nextRoom.status = 'playing';
+                myOnlineColor = ORANGE;
+            } else if (!hasHost) {
+                nextRoom.hostId = myClientId;
+                nextRoom.status = 'playing';
+                myOnlineColor = PURPLE;
+            } else {
+                myOnlineColor = 'spectator';
+            }
+
+            if (!nextRoom.boardJson) {
+                const gType = nextRoom.gameType || 'kure';
+                const fallbackBoard = gType === 'surakarta' ? createInitialSurakartaBoard()
+                    : gType === 'mangala' ? createInitialMangalaState()
+                    : gType === 'ludo' ? createInitialLudoState()
+                    : createInitialKureBoard();
+                nextRoom.boardJson = JSON.stringify(fallbackBoard);
+            }
+
+            activeGame = nextRoom.gameType || 'kure';
+            activeRoomCode = code;
+            gameMode = 'online';
+            waitingRoomBox.classList.add('hidden');
+
+            await persistRoomRecord(code, nextRoom, true);
+            applyRoomSnapshot(nextRoom);
+            listenToRoom(code);
+            showScreen('game');
+            updateHUD();
+            renderActiveBoard();
+        }
+
+        function listenToRoom(code) {
+            if (roomListenerRef) roomListenerRef.off();
+            if (isFirebaseActive && firebaseDb) {
+                roomListenerRef = firebaseDb.ref(`rooms/${code}`);
+                roomListenerRef.on('value', snap => {
+                    const data = snap.val();
+                    if (!data) {
+                        const localFallback = readLocalRoomsMap()[code];
+                        if (localFallback) {
+                            applyRoomSnapshot(localFallback);
+                            return;
+                        }
+                        if (activeRoomCode === code) {
+                            resetOnlineRoomSession();
+                            winModal.classList.add('hidden');
+                            winModal.classList.remove('flex');
+                            showToast('Oda silindi');
+                            showScreen('rooms');
+                            refreshRoomsList();
+                        }
+                        return;
+                    }
+                    applyRoomSnapshot(data);
+                });
+            }
+        }
+
+        function applyRoomSnapshot(data) {
+            if (!data) return;
+            activeGame = data.gameType || activeGame;
+            updateGameBadges(); updateTrayLayout();
+            if (data.lastChat && data.lastChat.ts > lastChatTs) {
+                lastChatTs = data.lastChat.ts;
+                showChatBubble(data.lastChat.sender, data.lastChat.text);
+            }
+            const shouldEnterGame = activeRoomCode === data.code || data.status === 'playing' || Boolean(data.guestId) || myOnlineColor === 'spectator';
+            if (shouldEnterGame) {
+                if (data.boardJson) {
+                    if (activeGame === 'ludo') {
+                        const parsed = JSON.parse(data.boardJson);
+                        ludoState = {
+                            purple: parsed.purple || [-1,-1,-1,-1],
+                            orange: parsed.orange || [-1,-1,-1,-1],
+                            green: parsed.green || [-1,-1,-1,-1],
+                            blue: parsed.blue || [-1,-1,-1,-1],
+                            dice: parsed.dice ?? null,
+                            rolled: Boolean(parsed.rolled)
+                        };
+                    } else if (activeGame === 'mangala') {
+                        const parsed = JSON.parse(data.boardJson);
+                        mangalaState = {
+                            pits: {
+                                purple: parsed.pits?.purple || Array(MANGALA_PITS).fill(4),
+                                orange: parsed.pits?.orange || Array(MANGALA_PITS).fill(4)
+                            },
+                            hazine: {
+                                purple: parsed.hazine?.purple ?? 0,
+                                orange: parsed.hazine?.orange ?? 0
+                            }
+                        };
+                    } else {
+                        board = JSON.parse(data.boardJson);
+                    }
+                }
+                currentTurn = data.currentTurn || PURPLE;
+                selected = null;
+                validMoves = [];
+                captured = { purple: data.capturedPurple || 0, orange: data.capturedOrange || 0 };
+                gameOver = Boolean(data.winner);
+                hudSubtitle.textContent = myOnlineColor === 'spectator' ? `İzleyici • Oda: ${data.code}` : `Online Oda (${data.code})`;
+                hudOnlineInfo.classList.remove('hidden'); hudOnlineInfo.classList.add('flex');
+                hudOnlineText.textContent = myOnlineColor === 'spectator' ? 'İzleyici' : `Sen: ${getPlayerLabel(myOnlineColor)}`;
+                if (btnDeleteRoom) btnDeleteRoom.classList.toggle('hidden', myOnlineColor === 'spectator');
+                showScreen('game');
+                updateHUD(); renderActiveBoard();
+                if (data.winner) showWinModal(data.winner);
+            }
+        }
+
+        async function syncRoomState(nextTurn, winner) {
+            if (!activeRoomCode) return;
+            const payloadObj = activeGame === 'ludo' ? ludoState : activeGame === 'mangala' ? mangalaState : board;
+            const serialized = JSON.stringify(payloadObj);
+            const existing = (await fetchRoomByCode(activeRoomCode)) || { code: activeRoomCode, gameType: activeGame, hostId: myClientId, guestId: null };
+            const upd = {
+                ...existing,
+                code: activeRoomCode,
+                gameType: activeGame,
+                status: 'playing',
+                boardJson: serialized,
+                currentTurn: nextTurn,
+                capturedPurple: captured.purple,
+                capturedOrange: captured.orange,
+                winner: winner || null,
+                updatedAt: Date.now()
+            };
+            await persistRoomRecord(activeRoomCode, upd, true);
+        }
+
+        async function createOnlineRoom() {
+            btnRoomCreate.disabled = true;
+            await ensureCloudReady();
+            const code = generateRoomCode();
+            const initBoard = activeGame === 'surakarta' ? createInitialSurakartaBoard() : activeGame === 'mangala' ? createInitialMangalaState() : activeGame === 'ludo' ? createInitialLudoState() : createInitialKureBoard();
+            const roomData = {
+                code, gameType: activeGame, hostId: myClientId, guestId: null, status: 'waiting',
+                boardJson: JSON.stringify(initBoard), currentTurn: PURPLE,
+                capturedPurple: 0, capturedOrange: 0, winner: null,
+                createdAt: Date.now(), updatedAt: Date.now()
+            };
+            if (isFirebaseActive && firebaseDb) await firebaseDb.ref(`rooms/${code}`).set(roomData);
+            else {
+                const all = JSON.parse(localStorage.getItem('kure_local_rooms') || '{}');
+                all[code] = roomData; localStorage.setItem('kure_local_rooms', JSON.stringify(all));
+            }
+            activeRoomCode = code; myOnlineColor = PURPLE; gameMode = 'online';
+            const link = `${location.origin}${location.pathname}?oda=${code}`;
+            document.getElementById('waiting-room-code').textContent = code;
+            document.getElementById('waiting-room-qr').src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(link)}`;
+            waitingRoomBox.classList.remove('hidden');
+            listenToRoom(code);
+            btnRoomCreate.disabled = false;
+            refreshRoomsList();
+        }
+
+        async function joinOnlineRoom(raw) {
+            const match = String(raw || '').toUpperCase().match(/[A-Z0-9]{6}/);
+            if (!match) { showToast('Geçerli 6 haneli kod gir'); return; }
+            const code = match[0];
+            if (LEGACY_SEEDED_CODES.has(code)) { showToast('Bu oda kaldırıldı'); return; }
+            await ensureCloudReady();
+            let room = null;
+            if (isFirebaseActive && firebaseDb) {
+                const snap = await firebaseDb.ref(`rooms/${code}`).once('value');
+                room = snap.val();
+            } else {
+                const all = JSON.parse(localStorage.getItem('kure_local_rooms') || '{}');
+                room = all[code];
+            }
+            if (!room || !isValidRealRoom(room)) { showToast('Oda bulunamadı'); return; }
+            activeGame = room.gameType || 'kure';
+            activeRoomCode = code; gameMode = 'online';
+            if (!room.guestId && room.hostId !== myClientId) {
+                myOnlineColor = ORANGE;
+                if (isFirebaseActive && firebaseDb) await firebaseDb.ref(`rooms/${code}`).update({ guestId: myClientId, status: 'playing', updatedAt: Date.now() });
+                else {
+                    const all = JSON.parse(localStorage.getItem('kure_local_rooms') || '{}');
+                    all[code].guestId = myClientId; all[code].status = 'playing';
+                    localStorage.setItem('kure_local_rooms', JSON.stringify(all));
+                    if (bc) bc.postMessage({ type: 'ROOM_UPDATE', code, room: all[code] });
+                }
+            } else if (room.hostId === myClientId) myOnlineColor = PURPLE;
+            else myOnlineColor = 'spectator';
+
+            applyRoomSnapshot(room);
+            listenToRoom(code);
+        }
+
+        function listenToRoom(code) {
+            if (roomListenerRef) roomListenerRef.off();
+            if (isFirebaseActive && firebaseDb) {
+                roomListenerRef = firebaseDb.ref(`rooms/${code}`);
+                roomListenerRef.on('value', snap => {
+                    const data = snap.val();
+                    if (!data) {
+                        if (activeRoomCode === code) {
+                            resetOnlineRoomSession();
+                            winModal.classList.add('hidden');
+                            winModal.classList.remove('flex');
+                            showToast('Oda silindi');
+                            showScreen('rooms');
+                            refreshRoomsList();
+                        }
+                        return;
+                    }
+                    applyRoomSnapshot(data);
+                });
+            }
+        }
+
+        function applyRoomSnapshot(data) {
+            if (!data) return;
+            activeGame = data.gameType || activeGame;
+            updateGameBadges(); updateTrayLayout();
+            if (data.lastChat && data.lastChat.ts > lastChatTs) {
+                lastChatTs = data.lastChat.ts;
+                showChatBubble(data.lastChat.sender, data.lastChat.text);
+            }
+            if (data.status === 'playing' || myOnlineColor === 'spectator') {
+                if (activeGame === 'ludo') {
+                    const parsed = JSON.parse(data.boardJson);
+                    ludoState = {
+                        purple: parsed.purple || [-1,-1,-1,-1],
+                        orange: parsed.orange || [-1,-1,-1,-1],
+                        green: parsed.green || [-1,-1,-1,-1],
+                        blue: parsed.blue || [-1,-1,-1,-1],
+                        dice: parsed.dice ?? null,
+                        rolled: Boolean(parsed.rolled)
+                    };
+                } else if (activeGame === 'mangala') {
+                    const parsed = JSON.parse(data.boardJson);
+                    mangalaState = {
+                        pits: {
+                            purple: parsed.pits?.purple || Array(MANGALA_PITS).fill(4),
+                            orange: parsed.pits?.orange || Array(MANGALA_PITS).fill(4)
+                        },
+                        hazine: {
+                            purple: parsed.hazine?.purple ?? 0,
+                            orange: parsed.hazine?.orange ?? 0
+                        }
+                    };
+                } else {
+                    board = JSON.parse(data.boardJson);
+                }
+                currentTurn = data.currentTurn;
+                selected = null;
+                validMoves = [];
+                captured = { purple: data.capturedPurple || 0, orange: data.capturedOrange || 0 };
+                gameOver = Boolean(data.winner);
+                hudSubtitle.textContent = myOnlineColor === 'spectator' ? `İzleyici • Oda: ${data.code}` : `Online Oda (${data.code})`;
+                hudOnlineInfo.classList.remove('hidden'); hudOnlineInfo.classList.add('flex');
+                hudOnlineText.textContent = myOnlineColor === 'spectator' ? 'İzleyici' : `Sen: ${getPlayerLabel(myOnlineColor)}`;
+                showScreen('game');
+                updateHUD(); renderActiveBoard();
+                if (data.winner) showWinModal(data.winner);
+            }
+        }
+
+        async function syncRoomState(nextTurn, winner) {
+            if (!activeRoomCode) return;
+            const payloadObj = activeGame === 'ludo' ? ludoState : activeGame === 'mangala' ? mangalaState : board;
+            const serialized = JSON.stringify(payloadObj);
+            const upd = { status: 'playing', boardJson: serialized, currentTurn: nextTurn, capturedPurple: captured.purple, capturedOrange: captured.orange, winner: winner || null, updatedAt: Date.now() };
+            if (isFirebaseActive && firebaseDb) await firebaseDb.ref(`rooms/${activeRoomCode}`).update(upd);
+            else {
+                const all = JSON.parse(localStorage.getItem('kure_local_rooms') || '{}');
+                all[activeRoomCode] = { ...(all[activeRoomCode] || {}), code: activeRoomCode, ...upd };
+                localStorage.setItem('kure_local_rooms', JSON.stringify(all));
+                if (bc) bc.postMessage({ type: 'ROOM_UPDATE', code: activeRoomCode, room: all[activeRoomCode] });
+            }
+        }
+
+        if (bc) {
+            bc.onmessage = (e) => {
+                if (e.data?.type === 'ROOM_UPDATE' && e.data.code === activeRoomCode) applyRoomSnapshot(e.data.room);
+                if (e.data?.type === 'ROOM_DELETED' && e.data.code === activeRoomCode) {
+                    resetOnlineRoomSession();
+                    winModal.classList.add('hidden');
+                    winModal.classList.remove('flex');
+                    showToast('Oda silindi');
+                    showScreen('rooms');
+                    refreshRoomsList();
+                }
+                if (e.data?.type === 'CHAT' && e.data.code === activeRoomCode) showChatBubble(e.data.payload.sender, e.data.payload.text);
+            };
+        }
+
+        /* =========================================================
+           8. OYUN BAŞLATMA & EVENTLER
+           ========================================================= */
+        function initLocalGame(mode) {
+            resetOnlineRoomSession();
+            gameMode = mode;
+            if (activeGame === 'surakarta') board = createInitialSurakartaBoard();
+            else if (activeGame === 'mangala') { board = []; mangalaState = createInitialMangalaState(); }
+            else if (activeGame === 'ludo') { board = []; ludoState = createInitialLudoState(); }
+            else board = createInitialKureBoard();
+            currentTurn = PURPLE; selected = null; validMoves = []; captured = { purple: 0, orange: 0 };
+            isAnimating = false; gameOver = false; lastLoopHighlight = []; activeArcAnim = null;
+            if (suraChainHint) suraChainHint.textContent = 'Taş seç → Komşu boş kareye git veya halkadan dönüp rakip al';
+            updateGameBadges(); updateTrayLayout();
+            hudSubtitle.textContent = mode === '2p' ? (activeGame === 'ludo' ? '4 Kişilik Oyun' : '2 Kişilik Oyun') : 'Bilgisayara Karşı';
+            aiThinkingEl.classList.add('hidden');
+            winModal.classList.add('hidden'); winModal.classList.remove('flex');
+            showScreen('game'); updateHUD(); renderActiveBoard();
+        }
+
+        async function restartGame() {
+            if (gameMode === 'online' && activeRoomCode) {
+                if (myOnlineColor === 'spectator') { showToast('İzleyici sıfırlayamaz'); return; }
+                if (activeGame === 'surakarta') board = createInitialSurakartaBoard();
+                else if (activeGame === 'mangala') mangalaState = createInitialMangalaState();
+                else if (activeGame === 'ludo') ludoState = createInitialLudoState();
+                else board = createInitialKureBoard();
+                currentTurn = PURPLE; selected = null; validMoves = []; captured = { purple: 0, orange: 0 };
+                isAnimating = false; gameOver = false; activeArcAnim = null; winModal.classList.add('hidden'); winModal.classList.remove('flex');
+                updateHUD(); renderActiveBoard();
+                await syncRoomState(PURPLE, null); return;
+            }
+            initLocalGame(gameMode);
+        }
+
+        function bindAllButtonHandlers() {
+            const onClick = (idOrEl, handler) => {
+                const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl;
+                if (!el || el.dataset.boundClick === '1') return;
+                el.dataset.boundClick = '1';
+                el.addEventListener('click', (e) => {
+                    try {
+                        return handler(e, el);
+                    } catch (err) {
+                        console.warn('Buton hatası:', err);
+                        showToast('İşlem sırasında bir hata oluştu');
+                    }
+                });
+            };
+
+            onClick('btn-select-kure', () => { activeGame = 'kure'; updateGameBadges(); showScreen('mode'); });
+            onClick('btn-select-surakarta', () => { activeGame = 'surakarta'; updateGameBadges(); showScreen('mode'); });
+            onClick('btn-select-mangala', () => { activeGame = 'mangala'; updateGameBadges(); showScreen('mode'); });
+            onClick('btn-select-ludo', () => { activeGame = 'ludo'; updateGameBadges(); showScreen('mode'); });
+            onClick('btn-open-all-rooms', () => { showScreen('rooms'); refreshRoomsList(); });
+
+            onClick('btn-mode-2p', () => initLocalGame('2p'));
+            onClick('btn-mode-ai', () => initLocalGame('ai'));
+            onClick('btn-mode-online', () => { updateGameBadges(); showScreen('rooms'); refreshRoomsList(); });
+            onClick('btn-mode-back', () => { resetOnlineRoomSession(); showScreen('games'); });
+
+            onClick(btnRoomCreate, createOnlineRoom);
+            onClick('btn-room-join-code', () => joinOnlineRoom(document.getElementById('input-room-code')?.value || ''));
+            onClick('btn-refresh-rooms', refreshRoomsList);
+            onClick('btn-rooms-back', () => { resetOnlineRoomSession(); showScreen('games'); });
+            onClick('btn-cancel-wait', cleanupRoomListener);
+            onClick('btn-copy-link', () => {
+                if (!activeRoomCode) { showToast('Kopyalanacak oda kodu yok'); return; }
+                const link = `${location.origin}${location.pathname}?oda=${activeRoomCode}`;
+                const ta = document.createElement('textarea'); ta.value = link; document.body.appendChild(ta); ta.select();
+                document.execCommand('copy'); document.body.removeChild(ta); showToast('Davet linki kopyalandı!');
+            });
+
+            onClick('btn-header-fullscreen', () => toggleFullscreen(null));
+            document.querySelectorAll('.fullscreen-btn[data-fs-target]').forEach(btn => {
+                onClick(btn, () => {
+                    const target = document.getElementById(btn.dataset.fsTarget);
+                    toggleFullscreen(target);
+                });
+            });
+
+            onClick(btnLudoRoll, () => rollLudoDice(true));
+            onClick(btnDeleteRoom, () => deleteActiveRoom(true));
+            onClick('btn-sound', (e, el) => { soundOn = !soundOn; el.textContent = soundOn ? '🔊' : '🔇'; });
+            onClick('btn-restart', restartGame);
+            onClick('btn-home', () => { clearPseudoFullscreen(); resetOnlineRoomSession(); isAnimating = false; showScreen('games'); });
+            onClick('btn-win-restart', restartGame);
+            onClick('btn-win-home', () => { clearPseudoFullscreen(); winModal.classList.add('hidden'); winModal.classList.remove('flex'); resetOnlineRoomSession(); isAnimating = false; showScreen('games'); });
+
+            const openRules = () => {
+                rulesListKure.classList.toggle('hidden', activeGame !== 'kure');
+                rulesListSura.classList.toggle('hidden', activeGame !== 'surakarta');
+                rulesListMangala.classList.toggle('hidden', activeGame !== 'mangala');
+                rulesListLudo.classList.toggle('hidden', activeGame !== 'ludo');
+                rulesModal.classList.remove('hidden'); rulesModal.classList.add('flex');
+            };
+            const closeRules = () => { rulesModal.classList.add('hidden'); rulesModal.classList.remove('flex'); };
+            onClick('btn-rules', openRules);
+            onClick('btn-close-rules', closeRules);
+            onClick('btn-ok-rules', closeRules);
+
+            const chatPanel = document.getElementById('chat-panel');
+            onClick('btn-chat-toggle', () => chatPanel?.classList.toggle('hidden'));
+            onClick('btn-chat-close', () => chatPanel?.classList.add('hidden'));
+            document.querySelectorAll('.chat-emoji-btn').forEach(btn => {
+                onClick(btn, () => { sendChatMessage(btn.textContent); chatPanel?.classList.add('hidden'); });
+            });
+            const chatForm = document.getElementById('chat-form');
+            if (chatForm && chatForm.dataset.boundSubmit !== '1') {
+                chatForm.dataset.boundSubmit = '1';
+                chatForm.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const inp = document.getElementById('chat-input');
+                    if (!inp) return;
+                    sendChatMessage(inp.value); inp.value = ''; chatPanel?.classList.add('hidden');
+                });
+            }
+        }
+
+        bindAllButtonHandlers();
+
+        window.onload = async () => {
+            bindAllButtonHandlers();
+            await ensureCloudReady();
+            await purgeLegacySeededRooms();
+            const urlCode = new URLSearchParams(location.search).get('oda');
+            if (urlCode) joinOnlineRoom(urlCode);
+        };
+    </script>
+</body>
+</html>
